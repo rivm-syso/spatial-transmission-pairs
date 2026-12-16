@@ -33,12 +33,11 @@ authors:
       National Institute for Public Health and the
       Environment
     orcid: 'https://orcid.org/0000-0003-1725-5627'
-
 contact:
   - email: ward.spee@rivm.nl
     name: "National Institute for Public Health and the Environment"
-repository-code: ...
-url: ...
+abstract: This repository contains the code accompanying the manuscript by Spee et al. (2026): "Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits"
+repository-code: https://github.com/rivm-syso/spatial-transmission-pairs/
 keywords:
   - Transmission pairs
   - COVID-19
@@ -46,6 +45,5 @@ keywords:
   - Non pharmaceutical interventions
   - Spatial dynamics
 license: EUPL v1.2
-version: ...
-doi: ...
-date-released: ...
+version: 1.0.0
+date release: 2026-12-18 
