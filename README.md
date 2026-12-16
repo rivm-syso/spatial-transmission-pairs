@@ -5,7 +5,7 @@ Due to GDPR restrictions the original transmission data used in this project is 
 
 ## Repository contents
 
--   `scripts`. This folder contains scripts for carrying out the analysis (1-5), and constructing transmission pairs (6). Scripts 1 to 5 should be ran in order. Scripts 6 can be ran independently, and is not needed for carrying out the analysis. Therefore, it is not included in script 0. A description of the scripts:
+-   `scripts`. This folder contains scripts for carrying out the analysis (1-5). Scripts 1 to 5 should be ran in order. A description of the scripts:
 
     0.  Running the analyses. This script runs scripts 1-5.
     1.  Project initialization. This script loads functions, installs packages if necessary, and sets preferences.
