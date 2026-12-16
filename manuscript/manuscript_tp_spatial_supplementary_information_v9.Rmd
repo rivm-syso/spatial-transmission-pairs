@@ -1,0 +1,1296 @@
+---
+title: "Supplementary information to: 'Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits' "
+author: Ward J.P. Spee*^,1, 2^, Don Klinkenberg^1, 3^, Jantien A. Backer^1^
+output:
+  bookdown::word_document2: 
+    reference_docx: word-styles-reference-02.docx
+    number_sections: false
+
+bibliography: references.bib
+csl: AMA_Manual_of_Style_11th_edition_parentheses.csl
+mainfont: "Times New Roman"
+---
+
+^1^ Centre for Infectious Disease Control, National Institute for Public Health and the Environment (RIVM), Bilthoven, the Netherlands
+
+^2^ Biomedical Data Sciences, Leiden University Medical Center, Leiden, the Netherlands
+
+^3^ Department of Infectious Disease Epidemiology, Wageningen University & Research, Wageningen, the Netherlands
+
+\* Corresponding author
+
+```{r echo = FALSE, include=FALSE}
+# Temporarily change working directory
+manuscript_dir <- getwd()
+setwd(dirname(manuscript_dir))
+# Ensure functions and packages are installed/loaded
+source("./scripts/01_initialize.R")
+# Load 
+if (file.exists("./scripts/02_load_data_original.R")) {
+  source("./scripts/02_load_data_original.R")
+}
+
+# get parameters
+parameters <- get_global_parameters(
+  parms_file = "./configs/parameters_public.yml"
+  ) %>%
+  update_global_parameters()
+
+control_measures_visit <- get_control_measures(
+  data_directory = "./data/control_measures.csv",
+  parms = parameters
+)
+
+# Change back the working directory.
+setwd(manuscript_dir)
+
+# Load additional packages
+library(knitr)
+library(flextable)
+library(officer)
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  cache = FALSE,
+  comment = NA,
+  fig.width=7, 
+  fig.height=5)
+
+regression_results <- read_csv2(file = "../manuscript/tables/regression_results_stratified.csv")
+
+```
+
+
+## S1 Transmission distance
+Transmission distances were computed using the straight-line Euclidean distance between the residences of an infectee and corresponding infector. The center location of a postal code was used as a proxy for residence, and these locations were sourced from the Central Bureau of Statistics Netherlands (CBS) for the year 2021 [@noauthor_central_nodate]. The accuracy of this proxy seemed reasonable given that the area corresponding to a postal code (PC6) spanned on average 20 addresses. Distances were rounded to the nearest 10 meters. 
+
+## S2 Estimated date of transmission
+We assumed the date of transmission occurred on the date of symptom onset of the infector. In case the date of symptom onset was unknown, then we used date of the positive test of the infector minus two days as a proxy. The imputation was based on the median difference between the dates of symptom onset and positive test, calculated from the transmission pairs from household visits with both dates known.
+
+## S3 Urbanicity level
+We sourced urbanicity levels per postal code from the Central Bureau of Statistics Netherlands (CBS) for the year 2021 [@noauthor_central_nodate]. Five different levels were distinguished based on density of household addresses. Levels one to five corresponded to 2500+, 1500-2500, 1000-1500, 500-1000 and 0-500 household addresses per square kilometer, respectively. The fraction of households in the Netherlands for each level is 23.9%, 26.2%, 17.9%, 16.5%, 15.3%, respectively. 
+
+
+\pagebreak
+## S4 Number of transmission pairs per stratum and time window
+```{r echo = FALSE}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 9, 
+  theme_fun = theme_vanilla,
+  padding = 5,
+  background.color = "#EFEFEF")
+
+# preprocess
+tp_visit_counts <- read.csv2("./tables/transmission_pairs_per_strata.csv") %>% 
+  as_tibble() %>% 
+  mutate(n_tp = n_tp_before + n_tp_after) %>% # total counts
+  mutate(measure_change_number = rep(1:9, each = c(nrow(.) / 9))) %>% 
+  # Split each stratum in a numerical and textual part. age_infector_0_18 -> "age infector" and "0-18"
+  separate(stratum,
+           into = c("p1","p2","p3","p4"),
+           sep = "_",
+           fill = "right") %>%
+  mutate(
+    text = str_c(p1, p2, sep = " ") ,                              # "age infectee"
+    num  = ifelse(is.na(p4), p3, str_c(p3, p4, sep = "-"))         # "0-18" etc.
+  ) %>% 
+  select(measure_change_number, text, num, starts_with("n_tp")) %>% 
+  pivot_wider(
+    names_from = measure_change_number,
+    values_from = c(n_tp_before, n_tp_after, n_tp)
+  ) %>% 
+  mutate(
+    text = case_when(
+      text == "age infectee"   ~ "Age group \ninfectee \nin years",
+      text == "age infector"   ~ "Age group \ninfector \nin years",
+      text == "urb infectee"   ~ "Urbanicity \ninfectee",
+      text == "urb infector"   ~ "Urbanicity \ninfector",
+      text == "urb absdiff"    ~ "Urbanicity \ndifference",
+      TRUE ~ text
+    )
+  ) %>% 
+  mutate(
+    num = case_when(
+      num == "1-2"   ~ "Urban",
+      num == "3-5"   ~ "Rural",
+      num == "0"     ~ "Equal",
+      num == "1-4"   ~ "Different",
+      num == "60-inf" ~ "60+",
+      TRUE ~ num
+    )
+  )
+
+tp_visit_counts <- bind_rows(tp_visit_counts, tp_visit_counts %>%
+  filter(text == "Age group \ninfectee \nin years") %>%
+  summarise(
+    text = "Total count",
+    num  = "",
+    across(starts_with("n_tp_"), \(x) sum(x, na.rm = TRUE))
+  )) %>% 
+  # reorder columns
+  mutate(val = c(2:9, 14, 15, 10:13, 1)) %>% 
+  arrange(val) %>% 
+  select(-val)
+
+
+```
+
+```{r echo = FALSE, tab.id = "timewindow", ft.align="center", tab.cap="Time windows for which transmission pairs are included in the regression analysis per NPI change. We considered four-week windows centered around each NPI change resulting in two-week periods before and after each NPI change. We shortened time windows in December 2020 to overlap with preceding or successive NPI changes."}
+
+table_time_windows <- control_measures_visit %>% 
+  mutate(measure_change_date_copy = measure_change_date) %>% 
+  mutate(measure_change_date_minus_1 = measure_change_date - lubridate::days(1)) %>% 
+  select(measure_change_date, period_start_date, measure_change_date_minus_1, period_length_before, measure_change_date_copy, period_end_date, period_length_after) %>% 
+  flextable() %>% 
+  set_header_labels(
+    measure_change_date = "Date of NPI change", 
+    period_start_date = "Start date",
+    measure_change_date_minus_1 = "End date", 
+    period_length_before = "length in days", 
+    measure_change_date_copy = "Start date",
+    period_end_date = "End date", 
+    period_length_after = "length in days"
+  ) %>% 
+  add_header_row(
+    values = c(
+      "Date of NPI change",              
+      "Time window before NPI change",        
+      "", "", # placeholders to merge
+      "Time window after NPI change",
+      "", ""
+    ),
+    colwidths = rep(1,7),
+    top = TRUE
+  ) %>% 
+  width(width = c(1.1, 1.1, 1.1, 0.6, 1.1, 1.1, 0.6)) %>% 
+  align(align = "center", part = "header") %>%
+  align(align = "center", part = "body") %>%
+  merge_h_range(part = "header", i = 1, j1 = 2, j2 = 4) %>%
+  merge_h_range(part = "header", i = 1, j1 = 5, j2 = 7) %>%
+  merge_v(part = "header", j = 1) 
+  
+
+table_time_windows
+
+```
+
+
+
+\pagebreak
+
+```{r echo = FALSE, tab.id = "numberTPpart1", ft.align="center", tab.cap="Number of transmission pairs used in the regression analysis for the NPI changes on September 29, November 4 and November 18, 2020. Counts represent the number of transmission pairs in the two-week windows before and after the NPI change, and the total four-week window centered around the NPI change. See Table S1 for details on the start and end dates of each time window. Counts are divided by age groups of the infectee and infector in years, urbanicity level (1-5) of the infectee and infector grouped into urban (1-2) and rural (3-5), and the absolute difference in urbanicity levels of the infectee and infector grouped into equal (0) and different (1-4)."}
+
+table_tp_visit_counts_1 <- tp_visit_counts %>% 
+  select(text, num, ends_with("1"), ends_with("2"), ends_with("3")) %>% 
+  flextable() %>%
+  set_header_labels(text = "Characteristic", 
+                    num = "Group",
+                    n_tp_before_1 = "before NPI change", 
+                    n_tp_after_1 = "after NPI change", 
+                    n_tp_1 = "Total window",
+                    n_tp_before_2 = "before NPI change", 
+                    n_tp_after_2 = "after NPI change", 
+                    n_tp_2 = "Total window",
+                    n_tp_before_3 = "before NPI change", 
+                    n_tp_after_3 = "after NPI change", 
+                    n_tp_3 = "Total window"
+                    ) %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.88, 0.62, 0.55, 0.55, 0.58, 0.55, 0.55, 0.58, 0.55, 0.55, 0.58)) %>% 
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 5, part = "body") %>%
+  padding(padding.top = 2, part = "body") %>% 
+  add_header_row(
+    values = c(
+      "",              
+      "",
+      "September 29, 2020",        
+      "", "", # placeholders to merge
+      "November 04, 2020",
+      "", "",
+      "November 18, 2020",
+      "", ""
+    ),
+    top = TRUE
+  ) %>%
+  add_header_row(
+    values = c(
+      "",              
+      "",
+      "Date of NPI change",        
+      "", "", "", "", "", "", "", ""
+    ),
+    top = TRUE
+  ) %>% 
+  merge_h_range(part = "header", i = 1, j1 = 3, j2 = 11) %>%
+  merge_h_range(part = "header", i = 1, j1 = 1, j2 = 2) %>%
+  merge_h_range(part = "header", i = 2, j1 = 3, j2 = 5) %>%
+  merge_h_range(part = "header", i = 2, j1 = 6, j2 = 8) %>%
+  merge_h_range(part = "header", i = 2, j1 = 9, j2 = 11) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "body", j = 1) %>% 
+  border_remove() %>%
+  hline(i = 1, part = "header", border = fp_border_default()) %>%
+  hline(i = 2, part = "header", border = fp_border_default()) %>%
+  #vline(part = "header", border = fp_border_default()) %>% 
+  vline(j = c(1, 2, 5, 8), border = fp_border_default()) %>% 
+  hline(i = c(1, 5, 9, 11, 13), border = fp_border_default())
+
+table_tp_visit_counts_1
+
+```
+
+\pagebreak
+
+```{r echo = FALSE, tab.id = "numberTPpart2", ft.align="center", tab.cap="Number of transmission pairs used in the regression analysis for the NPI changes on December 15, December 24 and December 27, 2020. Counts represent the number of transmission pairs in the windows before and after the NPI change, and the total window centered around the NPI change. Given the fast succession of these NPI changes, we shortened time windows from the standard four-weeks. See Table S1 for details on the start and end dates of each time window. Counts are divided by age groups of the infectee and infector in years, urbanicity level (1-5) of the infectee and infector grouped into urban (1-2) and rural (3-5), and the absolute difference in urbanicity levels of the infectee and infector grouped into equal (0) and different (1-4)."}
+
+table_tp_visit_counts_2 <- tp_visit_counts %>% 
+  select(text, num, ends_with("4"), ends_with("5"), ends_with("6")) %>% 
+  flextable() %>%
+  set_header_labels(text = "Characteristic", 
+                    num = "Group",
+                    n_tp_before_4 = "before NPI change", 
+                    n_tp_after_4 = "after NPI change", 
+                    n_tp_4 = "Total window",
+                    n_tp_before_5 = "before NPI change", 
+                    n_tp_after_5 = "after NPI change", 
+                    n_tp_5 = "Total window",
+                    n_tp_before_6 = "before NPI change", 
+                    n_tp_after_6 = "after NPI change", 
+                    n_tp_6 = "Total window"
+                    ) %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.88, 0.62, 0.55, 0.55, 0.58, 0.55, 0.55, 0.58, 0.55, 0.55, 0.58)) %>% 
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 5, part = "body") %>%
+  padding(padding.top = 2, part = "body") %>% 
+  add_header_row(
+    values = c(
+      "",              
+      "",
+      "December 15, 2020",        
+      "", "", # placeholders to merge
+      "December 24, 2020",
+      "", "",
+      "December 27, 2020",
+      "", ""
+    ),
+    top = TRUE
+  ) %>%
+  add_header_row(
+    values = c(
+      "",              
+      "",
+      "Date of NPI change",        
+      "", "", "", "", "", "", "", ""
+    ),
+    top = TRUE
+  ) %>% 
+  merge_h_range(part = "header", i = 1, j1 = 3, j2 = 11) %>%
+  merge_h_range(part = "header", i = 1, j1 = 1, j2 = 2) %>%
+  merge_h_range(part = "header", i = 2, j1 = 3, j2 = 5) %>%
+  merge_h_range(part = "header", i = 2, j1 = 6, j2 = 8) %>%
+  merge_h_range(part = "header", i = 2, j1 = 9, j2 = 11) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "body", j = 1) %>% 
+  border_remove() %>%
+  hline(i = 1, part = "header", border = fp_border_default()) %>%
+  hline(i = 2, part = "header", border = fp_border_default()) %>%
+  vline(j = c(1, 2, 5, 8), border = fp_border_default()) %>% 
+  hline(i = c(1, 5, 9, 11, 13), border = fp_border_default())
+
+table_tp_visit_counts_2
+
+```
+
+
+## S5 Adherence and support for NPIs on household visits
+During the COVID-19 pandemic, a panel of approximately 5000 people in the Netherlands reported their adherence and support for NPIs roughly every three weeks [@noauthor_covid-19_nodate]. In particular, they recorded whether they adhered to the daily maximum number of allowed household visitors, and whether they supported this control measure (Fig. S1). 
+
+```{r adherenceSupport, error = FALSE, echo = FALSE, include = TRUE, warning = FALSE, fig.show="hold", fig.width=7, fig.height=3, fig.cap="Self-reported adherence (red) and support (blue) for the control measure that limited the daily number of allowed household visitors. Percentages by age group are based on a panel of roughly 5000 members in the Netherlands."}
+
+knitr::include_graphics("../manuscript/figures/timeseries_adherence_support.png")
+
+```
+
+
+## S6 Fraction of the number of transmission pairs to COVID-19 cases
+We found an increased fraction of within-city transmission in the second wave compared to later waves. This increase in urban transmission could be biased by more active contact tracing of municipal health centers in urban areas compared to rural areas. To test this bias, we computed the fraction of transmission pairs from household visits to the total number of COVID-19 cases per urbanicity level. In Figure S2, we observe that this fraction varies over time, but does not differ substantially between urbanicity levels. This suggests that the increase in within-transmission is not due to intensified contact tracing in urban regions. 
+
+```{r Fraction, error = FALSE, echo = FALSE, include = TRUE, warning = FALSE, fig.show="hold", fig.width=7, fig.height=3, fig.cap="The fraction of the number of household visit transmission pairs to the total number of COVID-19 cases by urbanicity level; 1 (urban) - 5 (rural)."}
+
+knitr::include_graphics("../manuscript/figures/timeseries_fraction_transmission_pairs_to_COVID_cases.png")
+
+```
+
+\pagebreak
+
+```{r echo = FALSE, tab.id = "numberTPpart3", ft.align="center", tab.cap="Number of transmission pairs used in the regression analysis for the NPI changes on January 20, March 31 and April 29, 2021. Counts represent the number of transmission pairs in the two-week windows before and after the NPI change, and the four-week window centered around the NPI change. See Table S1 for details on the start and end dates of each time window. Counts are divided by age groups of the infectee and infector in years, urbanicity level (1-5) of the infectee and infector grouped into urban (1-2) and rural (3-5), and the absolute difference in urbanicity levels of the infectee and infector grouped into equal (0) and different (1-4)."}
+
+table_tp_visit_counts_3 <- tp_visit_counts %>% 
+  select(text, num, ends_with("7"), ends_with("8"), ends_with("9")) %>% 
+  flextable() %>%
+  set_header_labels(text = "Characteristic", 
+                    num = "Group",
+                    n_tp_before_7 = "before NPI change", 
+                    n_tp_after_7 = "after NPI change", 
+                    n_tp_7 = "Total window",
+                    n_tp_before_8 = "before NPI change", 
+                    n_tp_after_8 = "after NPI change", 
+                    n_tp_8 = "Total window",
+                    n_tp_before_9 = "before NPI change", 
+                    n_tp_after_9 = "after NPI change", 
+                    n_tp_9 = "Total window"
+                    ) %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.88, 0.62, 0.55, 0.55, 0.58, 0.55, 0.55, 0.58, 0.55, 0.55, 0.58)) %>% 
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 5, part = "body") %>%
+  padding(padding.top = 2, part = "body") %>% 
+  add_header_row(
+    values = c(
+      "",              
+      "",
+      "January 20, 2020",        
+      "", "", # placeholders to merge
+      "March 31, 2021",
+      "", "",
+      "April 29, 2021",
+      "", ""
+    ),
+    top = TRUE
+  ) %>%
+  add_header_row(
+    values = c(
+      "",              
+      "",
+      "Date of NPI change",        
+      "", "", "", "", "", "", "", ""
+    ),
+    top = TRUE
+  ) %>% 
+  merge_h_range(part = "header", i = 1, j1 = 3, j2 = 11) %>%
+  merge_h_range(part = "header", i = 1, j1 = 1, j2 = 2) %>%
+  merge_h_range(part = "header", i = 2, j1 = 3, j2 = 5) %>%
+  merge_h_range(part = "header", i = 2, j1 = 6, j2 = 8) %>%
+  merge_h_range(part = "header", i = 2, j1 = 9, j2 = 11) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "body", j = 1) %>% 
+  border_remove() %>%
+  hline(i = 1, part = "header", border = fp_border_default()) %>%
+  hline(i = 2, part = "header", border = fp_border_default()) %>%
+  #vline(part = "header", border = fp_border_default()) %>% 
+  vline(j = c(1, 2, 5, 8), border = fp_border_default()) %>% 
+  hline(i = c(1, 5, 9, 11, 13), border = fp_border_default())
+
+table_tp_visit_counts_3
+
+```
+
+
+\pagebreak
+
+
+## S7 Regression analyses based on infectors
+
+```{r echo = FALSE, tab.id = "stratificationageinfector", ft.align="center", tab.cap="Results of the full regression analysis, and stratifications based on age groups of infectors. The number of transmission pairs considers all pairs in the four-week window surrounding the NPI change. Regression coefficients and standard errors (in brackets) are displayed for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 10, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+regression_results_main <- regression_results %>% 
+  filter(analysis == "main")
+
+table_regr_res_strat_age <- regression_results_main %>% 
+       mutate(
+    coef_unstratified = ifelse(
+      n_tp_before + n_tp_after < minimal_required_data_points,
+      paste0(coef_unstratified, "*"),
+      as.character(coef_unstratified)
+    ),
+    coef_age_infor_0_18 = ifelse(
+      n_tp_before_age_infector_0_17 + n_tp_after_age_infector_0_17 < minimal_required_data_points,
+      paste0(coef_age_infor_0_18, "*"),
+      as.character(coef_age_infor_0_18)
+    ),
+    coef_age_infor_18_35 = ifelse(
+      n_tp_before_age_infector_18_34 + n_tp_after_age_infector_18_34 < minimal_required_data_points,
+      paste0(coef_age_infor_18_35, "*"),
+      as.character(coef_age_infor_18_35)
+    ),
+    coef_age_infor_35_60 = ifelse(
+      n_tp_before_age_infector_35_59 + n_tp_after_age_infector_35_59 < minimal_required_data_points,
+      paste0(coef_age_infor_35_60, "*"),
+      as.character(coef_age_infor_35_60)
+    ),
+    coef_age_infor_60_inf = ifelse(
+      n_tp_before_age_infector_60_inf + n_tp_after_age_infector_60_inf < minimal_required_data_points,
+      paste0(coef_age_infor_60_inf, "*"),
+      as.character(coef_age_infor_60_inf)
+    )
+  ) %>%
+  select(measure_change_date, n_tp, coef_unstratified, coef_age_infor_0_18, coef_age_infor_18_35, coef_age_infor_35_60, coef_age_infor_60_inf) %>%
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_age_infor_0_18 = "0-17", 
+                    coef_age_infor_18_35 = "18-34", 
+                    coef_age_infor_35_60 = "35-59", 
+                    coef_age_infor_60_inf = "60+") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 0.95, 0.9, 0.89, 0.9, 0.85, 0.85)) %>% 
+  align(align = "center", part = "body", j = 4:7) %>%
+  align(align = "center", part = "body", j = 1:3) %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_age <- table_regr_res_strat_age %>%
+  style(i = which(regression_results_main$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_age_infor_0_18 < 0.05), j = "coef_age_infor_0_18", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_age_infor_18_35 < 0.05), j = "coef_age_infor_18_35", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_age_infor_35_60 < 0.05), j = "coef_age_infor_35_60", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_age_infor_60_inf < 0.05), j = "coef_age_infor_60_inf", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header")
+
+table_regr_res_strat_age  %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change",                                       # for measure_change_date
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel",                                       # for coef_unstratified
+      "Stratified by age group of infectors",   # merged over last 4 cols
+      "", "", ""                                # placeholders to merge
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 =7)%>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>%
+  vline(j = c(1, 2,3), border = fp_border_default())
+
+  
+```
+
+```{r echo = FALSE, tab.id = "stratificationurbinfector", ft.align="center", tab.cap="Results of the full regression analysis, and stratifications based on the urbanicity level of infectors as well as the absolute difference in urbanicity levels between infectees and infectors. The number of transmission pairs considers all pairs in the four-week window surrounding the NPI change. Regression analyses are displayed in terms of coefficients and standard errors in brackets for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 9.8, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+table_regr_res_strat_urb <- regression_results_main %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_urb_infor_12, coef_urb_infor_345, coef_urb_absdiff_0, coef_urb_absdiff_1234) %>% 
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_urb_infor_12 = "Urban levels: 1-2", 
+                    coef_urb_infor_345 = "Rural levels: 3-5",
+                    coef_urb_absdiff_0 = "Equal",
+                    coef_urb_absdiff_1234 = "Different") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 1.0, 0.9, 0.9, 0.9, 1.0, 1.0)) %>% 
+  padding(padding.bottom = 4, part = "body") %>% 
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change", 
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel", 
+      "Stratified by urbanicity \n level of infectors",# merged over last 4 cols
+      "", 
+      "Stratified by difference\n in urbanicity",
+      ""                                
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 = 5) %>%
+  merge_h_range(part = "header", i = 1, j1 = 6, j2 = 7) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>% 
+  vline(j = c(1, 2, 3, 5), border = fp_border_default())
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  style(i = which(regression_results_main$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_urb_infor_12 < 0.05), j = "coef_urb_infor_12", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_urb_infor_345 < 0.05), j = "coef_urb_infor_345", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_urb_absdiff_0 < 0.05), j = "coef_urb_absdiff_0", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_urb_absdiff_1234 < 0.05), j = "coef_urb_absdiff_1234", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") 
+
+table_regr_res_strat_urb
+
+```
+
+
+## S8 Sensitivity analyses for differing quantiles
+
+```{r echo = FALSE, tab.id = "stratificationageq75", ft.align="center", tab.cap="Sensitivity analysis for 75% quantile with results of the full regression analysis, and stratifications based on age groups of infectees. Regression coefficients and standard errors (in brackets) are displayed for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 10, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+regression_results_q75 <- regression_results %>% 
+  filter(analysis == "sensitivity_quantiles_75")
+
+# Create the table
+table_regr_res_strat_age <- regression_results_q75 %>% 
+     mutate(
+    coef_unstratified = ifelse(
+      n_tp_before + n_tp_after < minimal_required_data_points,
+      paste0(coef_unstratified, "*"),
+      as.character(coef_unstratified)
+    ),
+    coef_age_infee_0_18 = ifelse(
+      n_tp_before_age_infectee_0_17 + n_tp_after_age_infectee_0_17 < minimal_required_data_points,
+      paste0(coef_age_infee_0_18, "*"),
+      as.character(coef_age_infee_0_18)
+    ),
+    coef_age_infee_18_35 = ifelse(
+      n_tp_before_age_infectee_18_34 + n_tp_after_age_infectee_18_34 < minimal_required_data_points,
+      paste0(coef_age_infee_18_35, "*"),
+      as.character(coef_age_infee_18_35)
+    ),
+    coef_age_infee_35_60 = ifelse(
+      n_tp_before_age_infectee_35_59 + n_tp_after_age_infectee_35_59 < minimal_required_data_points,
+      paste0(coef_age_infee_35_60, "*"),
+      as.character(coef_age_infee_35_60)
+    ),
+    coef_age_infee_60_inf = ifelse(
+      n_tp_before_age_infectee_60_inf + n_tp_after_age_infectee_60_inf < minimal_required_data_points,
+      paste0(coef_age_infee_60_inf, "*"),
+      as.character(coef_age_infee_60_inf)
+    )
+  ) %>%
+  select(measure_change_date, n_tp, coef_unstratified, coef_age_infee_0_18, coef_age_infee_18_35, coef_age_infee_35_60, coef_age_infee_60_inf) %>%
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_age_infee_0_18 = "0-17", 
+                    coef_age_infee_18_35 = "18-34", 
+                    coef_age_infee_35_60 = "35-59", 
+                    coef_age_infee_60_inf = "60+") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 0.95, 0.9, 0.9, 0.9, 0.85, 0.85)) %>% 
+  align(align = "center", part = "body", j = 4:7) %>%
+  align(align = "center", part = "body", j = 1:3) %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+
+table_regr_res_strat_age <- table_regr_res_strat_age %>%
+  style(i = which(regression_results_q75$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q75$p_age_infee_0_18 < 0.05), j = "coef_age_infee_0_18", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q75$p_age_infee_18_35 < 0.05), j = "coef_age_infee_18_35", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q75$p_age_infee_35_60 < 0.05), j = "coef_age_infee_35_60", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q75$p_age_infee_60_inf < 0.05), j = "coef_age_infee_60_inf", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header")
+
+table_regr_res_strat_age  %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change",                                       # for measure_change_date
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel",                                       # for coef_unstratified
+      "Stratified by age group of infectees",# merged over last 4 cols
+      "", "", ""                                # placeholders to merge
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 =7)%>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>%
+  vline(j = c(1, 2,3), border = fp_border_default())
+  
+```
+
+
+```{r echo = FALSE, tab.id = "stratificationurbq75", ft.align="center", tab.cap="Sensitivity analysis for 75% quantile with results of the full regression analysis, and stratifications based on the urbanicity level of infectees as well as the absolute difference in urbanicity levels between infectees and infectors. Regression analyses are displayed in terms of coefficients and standard errors in brackets for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 9.8, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+table_regr_res_strat_urb <- regression_results_q75 %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_urb_infee_12, coef_urb_infee_345, coef_urb_absdiff_0, coef_urb_absdiff_1234) %>% 
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_urb_infee_12 = "Urban levels: 1-2", 
+                    coef_urb_infee_345 = "Rural levels: 3-5",
+                    coef_urb_absdiff_0 = "Equal",
+                    coef_urb_absdiff_1234 = "Different") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 1.0, 0.9, 0.9, 0.9, 1.0, 1.0)) %>% 
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change", 
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel", 
+      "Stratified by urbanicity \n level of infectees",# merged over last 4 cols
+      "", 
+      "Stratified by difference\n in urbanicity levels",
+      ""                                
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 = 5) %>%
+  merge_h_range(part = "header", i = 1, j1 = 6, j2 = 7) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>% 
+  vline(j = c(1, 2, 3, 5), border = fp_border_default())
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  style(i = which(regression_results_q75$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q75$p_urb_infee_12 < 0.05), j = "coef_urb_infee_12", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q75$p_urb_infee_345 < 0.05), j = "coef_urb_infee_345", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q75$p_urb_absdiff_0 < 0.05), j = "coef_urb_absdiff_0", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q75$p_urb_absdiff_1234 < 0.05), j = "coef_urb_absdiff_1234", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") 
+
+table_regr_res_strat_urb
+```
+
+\pagebreak
+
+
+```{r echo = FALSE, tab.id = "stratificationageq80", ft.align="center", tab.cap="Sensitivity analysis for 80% quantile with results of the full regression analysis, and stratifications based on age groups of infectees. Regression coefficients and standard errors (in brackets) are displayed for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 10, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+regression_results_q80 <- regression_results %>% 
+  filter(analysis == "sensitivity_quantiles_80")
+
+# Create the table
+table_regr_res_strat_age <- regression_results_q80 %>% 
+     mutate(
+    coef_unstratified = ifelse(
+      n_tp_before + n_tp_after < minimal_required_data_points,
+      paste0(coef_unstratified, "*"),
+      as.character(coef_unstratified)
+    ),
+    coef_age_infee_0_18 = ifelse(
+      n_tp_before_age_infectee_0_17 + n_tp_after_age_infectee_0_17 < minimal_required_data_points,
+      paste0(coef_age_infee_0_18, "*"),
+      as.character(coef_age_infee_0_18)
+    ),
+    coef_age_infee_18_35 = ifelse(
+      n_tp_before_age_infectee_18_34 + n_tp_after_age_infectee_18_34 < minimal_required_data_points,
+      paste0(coef_age_infee_18_35, "*"),
+      as.character(coef_age_infee_18_35)
+    ),
+    coef_age_infee_35_60 = ifelse(
+      n_tp_before_age_infectee_35_59 + n_tp_after_age_infectee_35_59 < minimal_required_data_points,
+      paste0(coef_age_infee_35_60, "*"),
+      as.character(coef_age_infee_35_60)
+    ),
+    coef_age_infee_60_inf = ifelse(
+      n_tp_before_age_infectee_60_inf + n_tp_after_age_infectee_60_inf < minimal_required_data_points,
+      paste0(coef_age_infee_60_inf, "*"),
+      as.character(coef_age_infee_60_inf)
+    )
+  ) %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_age_infee_0_18, coef_age_infee_18_35, coef_age_infee_35_60, coef_age_infee_60_inf) %>%
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_age_infee_0_18 = "0-17", 
+                    coef_age_infee_18_35 = "18-34", 
+                    coef_age_infee_35_60 = "35-59", 
+                    coef_age_infee_60_inf = "60+") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 0.95, 0.9, 0.9, 0.9, 0.85, 0.85)) %>% 
+  align(align = "center", part = "body", j = 4:7) %>%
+  align(align = "center", part = "body", j = 1:3) %>%
+  align(align = "center", part = "header") %>%  
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_age <- table_regr_res_strat_age %>%
+  style(i = which(regression_results_q80$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q80$p_age_infee_0_18 < 0.05), j = "coef_age_infee_0_18", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q80$p_age_infee_18_35 < 0.05), j = "coef_age_infee_18_35", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q80$p_age_infee_35_60 < 0.05), j = "coef_age_infee_35_60", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q80$p_age_infee_60_inf < 0.05), j = "coef_age_infee_60_inf", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header")
+
+table_regr_res_strat_age  %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change",                                       # for measure_change_date
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel",                                       # for coef_unstratified
+      "Stratified by age group of infectees",# merged over last 4 cols
+      "", "", ""                                # placeholders to merge
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 =7)%>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>%
+  vline(j = c(1, 2,3), border = fp_border_default())
+```
+
+
+```{r echo = FALSE, tab.id = "stratificationurbq80", ft.align="center", tab.cap="Sensitivity analysis for 80% quantile with results of the full regression analysis, and stratifications based on the urbanicity level of infectees as well as the absolute difference in urbanicity levels between infectees and infectors. Regression analyses are displayed in terms of coefficients and standard errors in brackets for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 9.8, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+table_regr_res_strat_urb <- regression_results_q80 %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_urb_infee_12, coef_urb_infee_345, coef_urb_absdiff_0, coef_urb_absdiff_1234) %>% 
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_urb_infee_12 = "Urban levels: 1-2", 
+                    coef_urb_infee_345 = "Rural levels: 3-5",
+                    coef_urb_absdiff_0 = "Equal",
+                    coef_urb_absdiff_1234 = "Different") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 1.0, 0.9, 0.9, 0.9, 1.0, 1.0)) %>% 
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change", 
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel", 
+      "Stratified by urbanicity \n level of infectees",# merged over last 4 cols
+      "", 
+      "Stratified by difference\n in urbanicity levels",
+      ""                                
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 = 5) %>%
+  merge_h_range(part = "header", i = 1, j1 = 6, j2 = 7) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>% 
+  vline(j = c(1, 2, 3, 5), border = fp_border_default())
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  style(i = which(regression_results_q80$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q80$p_urb_infee_12 < 0.05), j = "coef_urb_infee_12", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q80$p_urb_infee_345 < 0.05), j = "coef_urb_infee_345", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q80$p_urb_absdiff_0 < 0.05), j = "coef_urb_absdiff_0", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q80$p_urb_absdiff_1234 < 0.05), j = "coef_urb_absdiff_1234", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") 
+
+table_regr_res_strat_urb
+```
+
+\pagebreak
+
+
+```{r echo = FALSE, tab.id = "stratificationageq90", ft.align="center", tab.cap="Sensitivity analysis for 90% quantile with results of the full regression analysis, and stratifications based on age groups of infectees. Regression coefficients and standard errors (in brackets) are displayed for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05. Values with an asterisk (*) do not meet the overfitting criterion."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 10, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+regression_results_q90 <- regression_results %>% 
+  filter(analysis == "sensitivity_quantiles_90")
+
+# Create the table
+table_regr_res_strat_age <- regression_results_q90 %>% 
+     mutate(
+    coef_unstratified = ifelse(
+      n_tp_before < minimal_required_data_points | n_tp_after < minimal_required_data_points,
+      paste0(coef_unstratified, "*"),
+      as.character(coef_unstratified)
+    ),
+    coef_age_infee_0_18 = ifelse(
+      n_tp_before_age_infectee_0_17 < minimal_required_data_points | n_tp_after_age_infectee_0_17 < minimal_required_data_points,
+      paste0(coef_age_infee_0_18, "*"),
+      as.character(coef_age_infee_0_18)
+    ),
+    coef_age_infee_18_35 = ifelse(
+      n_tp_before_age_infectee_18_34 < minimal_required_data_points | n_tp_after_age_infectee_18_34 < minimal_required_data_points,
+      paste0(coef_age_infee_18_35, "*"),
+      as.character(coef_age_infee_18_35)
+    ),
+    coef_age_infee_35_60 = ifelse(
+      n_tp_before_age_infectee_35_59 < minimal_required_data_points | n_tp_after_age_infectee_35_59 < minimal_required_data_points,
+      paste0(coef_age_infee_35_60, "*"),
+      as.character(coef_age_infee_35_60)
+    ),
+    coef_age_infee_60_inf = ifelse(
+      n_tp_before_age_infectee_60_inf < minimal_required_data_points | n_tp_after_age_infectee_60_inf < minimal_required_data_points,
+      paste0(coef_age_infee_60_inf, "*"),
+      as.character(coef_age_infee_60_inf)
+    )
+  ) %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_age_infee_0_18, coef_age_infee_18_35, coef_age_infee_35_60, coef_age_infee_60_inf) %>%
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_age_infee_0_18 = "0-17", 
+                    coef_age_infee_18_35 = "18-34", 
+                    coef_age_infee_35_60 = "35-59", 
+                    coef_age_infee_60_inf = "60+") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 0.95, 0.9, 0.95, 0.9, 0.92, 0.85)) %>% 
+  align(align = "center", part = "body", j = 4:7) %>%
+  align(align = "center", part = "body", j = 1:3) %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_age <- table_regr_res_strat_age %>%
+  style(i = which(regression_results_q90$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q90$p_age_infee_0_18 < 0.05), j = "coef_age_infee_0_18", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q90$p_age_infee_18_35 < 0.05), j = "coef_age_infee_18_35", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q90$p_age_infee_35_60 < 0.05), j = "coef_age_infee_35_60", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q90$p_age_infee_60_inf < 0.05), j = "coef_age_infee_60_inf", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") 
+
+table_regr_res_strat_age  %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change",                                       # for measure_change_date
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel",                                       # for coef_unstratified
+      "Stratified by age group of infectees",# merged over last 4 cols
+      "", "", ""                                # placeholders to merge
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 =7)%>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>%
+  vline(j = c(1, 2,3), border = fp_border_default())
+  
+```
+
+```{r echo = FALSE, tab.id = "stratificationurbq90", ft.align="center", tab.cap="Sensitivity analysis for 90% quantile with results of the full regression analysis, and stratifications based on the urbanicity level of infectees as well as the absolute difference in urbanicity levels between infectees and infectors. Regression analyses are displayed in terms of coefficients and standard errors in brackets for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 9.8, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+table_regr_res_strat_urb <- regression_results_q90 %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_urb_infee_12, coef_urb_infee_345, coef_urb_absdiff_0, coef_urb_absdiff_1234) %>% 
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_urb_infee_12 = "Urban levels: 1-2", 
+                    coef_urb_infee_345 = "Rural levels: 3-5",
+                    coef_urb_absdiff_0 = "Equal",
+                    coef_urb_absdiff_1234 = "Different") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 1.0, 0.9, 0.9, 0.9, 1.0, 1.0)) %>% 
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change", 
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel", 
+      "Stratified by urbanicity \n level of infectees",# merged over last 4 cols
+      "", 
+      "Stratified by difference\n in urbanicity levels",
+      ""                                
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 = 5) %>%
+  merge_h_range(part = "header", i = 1, j1 = 6, j2 = 7) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>% 
+  vline(j = c(1, 2, 3, 5), border = fp_border_default())
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  style(i = which(regression_results_q90$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q90$p_urb_infee_12 < 0.05), j = "coef_urb_infee_12", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q90$p_urb_infee_345 < 0.05), j = "coef_urb_infee_345", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q90$p_urb_absdiff_0 < 0.05), j = "coef_urb_absdiff_0", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_q90$p_urb_absdiff_1234 < 0.05), j = "coef_urb_absdiff_1234", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") 
+
+table_regr_res_strat_urb
+```
+
+
+## S9 Sensitivity analyses for differing analysis time windows
+
+```{r echo = FALSE, tab.id = "stratificationageL7", ft.align="center", tab.cap="Sensitivity analysis for the two-week (instead of four-week) window surrounding the NPI change in which transmission pairs are included for analysis. Results of the full regression analysis, and stratifications based on age groups of infectees. Regression coefficients and standard errors (in brackets) are displayed for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05. Values with an asterisk (*) do not meet the overfitting criterion."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 10, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# 
+regression_results_l7 <- regression_results %>% 
+  filter(analysis == "sensitivity_period_lengths_7")
+
+# Create the table
+table_regr_res_strat_age <- regression_results_l7 %>% 
+     mutate(
+    coef_unstratified = ifelse(
+      n_tp_before < minimal_required_data_points | n_tp_after < minimal_required_data_points,
+      paste0(coef_unstratified, "*"),
+      as.character(coef_unstratified)
+    ),
+    coef_age_infee_0_18 = ifelse(
+      n_tp_before_age_infectee_0_17 < minimal_required_data_points | n_tp_after_age_infectee_0_17 < minimal_required_data_points,
+      paste0(coef_age_infee_0_18, "*"),
+      as.character(coef_age_infee_0_18)
+    ),
+    coef_age_infee_18_35 = ifelse(
+      n_tp_before_age_infectee_18_34 < minimal_required_data_points | n_tp_after_age_infectee_18_34 < minimal_required_data_points,
+      paste0(coef_age_infee_18_35, "*"),
+      as.character(coef_age_infee_18_35)
+    ),
+    coef_age_infee_35_60 = ifelse(
+      n_tp_before_age_infectee_35_59 < minimal_required_data_points | n_tp_after_age_infectee_35_59 < minimal_required_data_points,
+      paste0(coef_age_infee_35_60, "*"),
+      as.character(coef_age_infee_35_60)
+    ),
+    coef_age_infee_60_inf = ifelse(
+      n_tp_before_age_infectee_60_inf < minimal_required_data_points | n_tp_after_age_infectee_60_inf < minimal_required_data_points,
+      paste0(coef_age_infee_60_inf, "*"),
+      as.character(coef_age_infee_60_inf)
+    )
+  ) %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_age_infee_0_18, coef_age_infee_18_35, coef_age_infee_35_60, coef_age_infee_60_inf) %>%
+  flextable() %>%
+ # autofit() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_age_infee_0_18 = "0-17", 
+                    coef_age_infee_18_35 = "18-34", 
+                    coef_age_infee_35_60 = "35-59", 
+                    coef_age_infee_60_inf = "60+") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 0.95, 0.9, 0.9, 0.9, 0.85, 0.85)) %>% 
+  align(align = "center", part = "body", j = 4:7) %>%
+  align(align = "center", part = "body", j = 1:3) %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+
+table_regr_res_strat_age <- table_regr_res_strat_age %>%
+  style(i = which(regression_results_l7$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l7$p_age_infee_0_18 < 0.05), j = "coef_age_infee_0_18", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l7$p_age_infee_18_35 < 0.05), j = "coef_age_infee_18_35", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l7$p_age_infee_35_60 < 0.05), j = "coef_age_infee_35_60", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l7$p_age_infee_60_inf < 0.05), j = "coef_age_infee_60_inf", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header")
+
+table_regr_res_strat_age  %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change",                                       # for measure_change_date
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel",                                       # for coef_unstratified
+      "Stratified by age group of infectees",# merged over last 4 cols
+      "", "", ""                                # placeholders to merge
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 =7)%>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>%
+  vline(j = c(1, 2,3), border = fp_border_default())
+  
+```
+
+```{r echo = FALSE, tab.id = "stratificationurbL7", ft.align="center", tab.cap="Sensitivity analysis for the two-week (instead of four-week) window surrounding the NPI change in which transmission pairs are included for analysis. Results of the full regression analysis, and stratifications based on the urbanicity level of infectees as well as the absolute difference in urbanicity levels between infectees and infectors. Regression analyses are displayed in terms of coefficients and standard errors in brackets for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 9.8, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+table_regr_res_strat_urb <- regression_results_l7 %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_urb_infee_12, coef_urb_infee_345, coef_urb_absdiff_0, coef_urb_absdiff_1234) %>% 
+  flextable() %>%
+ # autofit() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_urb_infee_12 = "Urban levels: 1-2", 
+                    coef_urb_infee_345 = "Rural levels: 3-5",
+                    coef_urb_absdiff_0 = "Equal",
+                    coef_urb_absdiff_1234 = "Different") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 1.0, 0.9, 0.9, 0.9, 1.0, 1.0)) %>% 
+  padding(padding.bottom = 4, part = "body") %>% 
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change", 
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel", 
+      "Stratified by urbanicity \n level of infectees",# merged over last 4 cols
+      "", 
+      "Stratified by difference\n in urbanicity levels",
+      ""                                
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 = 5) %>%
+  merge_h_range(part = "header", i = 1, j1 = 6, j2 = 7) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>% 
+  vline(j = c(1, 2, 3, 5), border = fp_border_default())
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  style(i = which(regression_results_l7$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l7$p_urb_infee_12 < 0.05), j = "coef_urb_infee_12", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l7$p_urb_infee_345 < 0.05), j = "coef_urb_infee_345", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l7$p_urb_absdiff_0 < 0.05), j = "coef_urb_absdiff_0", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l7$p_urb_absdiff_1234 < 0.05), j = "coef_urb_absdiff_1234", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") 
+
+table_regr_res_strat_urb
+```
+
+\pagebreak
+
+```{r echo = FALSE, tab.id = "stratificationageL21", ft.align="center", tab.cap="Sensitivity analysis for the six-week (instead of four-week) window surrounding the NPI change in which transmission pairs are included for analysis. Results of the full regression analysis, and stratifications based on age groups of infectees. Regression coefficients and standard errors (in brackets) are displayed for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 10, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# 
+regression_results_l21 <- regression_results %>% 
+  filter(analysis == "sensitivity_period_lengths_21")
+
+# Create the table
+table_regr_res_strat_age <- regression_results_l21 %>% 
+   mutate(
+    coef_unstratified = ifelse(
+      n_tp_before + n_tp_after < minimal_required_data_points,
+      paste0(coef_unstratified, "*"),
+      as.character(coef_unstratified)
+    ),
+    coef_age_infee_0_18 = ifelse(
+      n_tp_before_age_infectee_0_17 + n_tp_after_age_infectee_0_17 < minimal_required_data_points,
+      paste0(coef_age_infee_0_18, "*"),
+      as.character(coef_age_infee_0_18)
+    ),
+    coef_age_infee_18_35 = ifelse(
+      n_tp_before_age_infectee_18_34 + n_tp_after_age_infectee_18_34 < minimal_required_data_points,
+      paste0(coef_age_infee_18_35, "*"),
+      as.character(coef_age_infee_18_35)
+    ),
+    coef_age_infee_35_60 = ifelse(
+      n_tp_before_age_infectee_35_59 + n_tp_after_age_infectee_35_59 < minimal_required_data_points,
+      paste0(coef_age_infee_35_60, "*"),
+      as.character(coef_age_infee_35_60)
+    ),
+    coef_age_infee_60_inf = ifelse(
+      n_tp_before_age_infectee_60_inf + n_tp_after_age_infectee_60_inf < minimal_required_data_points,
+      paste0(coef_age_infee_60_inf, "*"),
+      as.character(coef_age_infee_60_inf)
+    )
+  ) %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_age_infee_0_18, coef_age_infee_18_35, coef_age_infee_35_60, coef_age_infee_60_inf) %>%
+  flextable() %>%
+ # autofit() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_age_infee_0_18 = "0-17", 
+                    coef_age_infee_18_35 = "18-34", 
+                    coef_age_infee_35_60 = "35-59", 
+                    coef_age_infee_60_inf = "60+") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 0.95, 0.9, 0.9, 0.9, 0.85, 0.85)) %>% 
+  align(align = "center", part = "body", j = 4:7) %>%
+  align(align = "center", part = "body", j = 1:3) %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 4, part = "body") %>%
+  padding(padding.top = 1, part = "body")
+
+
+table_regr_res_strat_age <- table_regr_res_strat_age %>%
+  style(i = which(regression_results_l21$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l21$p_age_infee_0_18 < 0.05), j = "coef_age_infee_0_18", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l21$p_age_infee_18_35 < 0.05), j = "coef_age_infee_18_35", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l21$p_age_infee_35_60 < 0.05), j = "coef_age_infee_35_60", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l21$p_age_infee_60_inf < 0.05), j = "coef_age_infee_60_inf", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header")
+
+table_regr_res_strat_age  %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change",                                       # for measure_change_date
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel",                                       # for coef_unstratified
+      "Stratified by age group of infectees",# merged over last 4 cols
+      "", "", ""                                # placeholders to merge
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 =7)%>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>%
+  vline(j = c(1, 2,3), border = fp_border_default())
+  
+```
+
+
+```{r echo = FALSE, tab.id = "stratificationurbL21", ft.align="center", tab.cap="Sensitivity analysis for the six-week (instead of four-week) window surrounding the NPI change in which transmission pairs are included for analysis. Results of the full regression analysis, and stratifications based on the urbanicity level of infectees as well as the absolute difference in urbanicity levels between infectees and infectors. Regression analyses are displayed in terms of coefficients and standard errors in brackets for all nine measure changes. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 9.8, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+table_regr_res_strat_urb <- regression_results_l21 %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_urb_infee_12, coef_urb_infee_345, coef_urb_absdiff_0, coef_urb_absdiff_1234) %>% 
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_urb_infee_12 = "Urban levels: 1-2", 
+                    coef_urb_infee_345 = "Rural levels: 3-5",
+                    coef_urb_absdiff_0 = "Equal",
+                    coef_urb_absdiff_1234 = "Different") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 1.0, 0.9, 0.9, 0.9, 1.0, 1.0)) %>% 
+  padding(padding.bottom = 4, part = "body") %>% 
+  padding(padding.top = 1, part = "body")
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change", 
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel", 
+      "Stratified by urbanicity \n level of infectees",# merged over last 4 cols
+      "", 
+      "Stratified by difference\n in urbanicity levels",
+      ""                                
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 = 5) %>%
+  merge_h_range(part = "header", i = 1, j1 = 6, j2 = 7) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>% 
+  vline(j = c(1, 2, 3, 5), border = fp_border_default())
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  style(i = which(regression_results_l21$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l21$p_urb_infee_12 < 0.05), j = "coef_urb_infee_12", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l21$p_urb_infee_345 < 0.05), j = "coef_urb_infee_345", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l21$p_urb_absdiff_0 < 0.05), j = "coef_urb_absdiff_0", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_l21$p_urb_absdiff_1234 < 0.05), j = "coef_urb_absdiff_1234", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") 
+
+table_regr_res_strat_urb
+```
+
+
+
+# References
+::: {#refs}
+:::

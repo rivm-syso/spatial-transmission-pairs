@@ -1,0 +1,51 @@
+cff-version: 1.2.0
+title: Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits
+message: >-
+  If you use this software, please cite it using the
+  metadata from this file.
+type: software
+authors:
+  - given-names: Ward
+    family-names: Spee
+    email: ward.spee@rivm.nl
+    affiliation: >-
+      National Institute for Public Health and the
+      Environment
+    orcid: 'https://orcid.org/0009-0005-1377-179X' 
+  - given-names: Jantien
+    family-names: Backer
+    email: jantien.backer@rivm.nl
+    affiliation: >-
+      National Institute for Public Health and the
+      Environment
+    orcid: 'https://orcid.org/0000-0003-4169-5665'
+  - given-names: Don
+    family-names: Klinkenberg
+    email: don.klinkenberg@rivm.nl
+    affiliation: >-
+      National Institute for Public Health and the
+      Environment
+    orcid: 'https://orcid.org/0000-0002-9449-6873'
+  - given-names: Jacco
+    family-names: Wallinga
+    email: jacco.wallinga@rivm.nl
+    affiliation: >-
+      National Institute for Public Health and the
+      Environment
+    orcid: 'https://orcid.org/0000-0003-1725-5627'
+
+contact:
+  - email: ward.spee@rivm.nl
+    name: "National Institute for Public Health and the Environment"
+repository-code: ...
+url: ...
+keywords:
+  - Transmission pairs
+  - COVID-19
+  - Household visits
+  - Non pharmaceutical interventions
+  - Spatial dynamics
+license: EUPL v1.2
+version: ...
+doi: ...
+date-released: ...

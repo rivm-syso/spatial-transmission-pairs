@@ -1,0 +1,414 @@
+---
+title: "Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits"
+author: Ward J.P. Spee*^,1, 2^, Don Klinkenberg^1, 3^, Jantien A. Backer^1^
+output:
+  bookdown::word_document2: 
+    reference_docx: word-styles-reference-02.docx
+    number_sections: false
+
+bibliography: references.bib
+csl: AMA_Manual_of_Style_11th_edition_parentheses.csl
+mainfont: "Times New Roman"
+---
+
+^1^ Centre for Infectious Disease Control, National Institute for Public Health and the Environment (RIVM), Bilthoven, the Netherlands
+
+^2^ Biomedical Data Sciences, Leiden University Medical Center, Leiden, the Netherlands
+
+^3^ Department of Infectious Disease Epidemiology, Wageningen University & Research, Wageningen, the Netherlands
+
+\* Corresponding author
+
+```{r setup, include=FALSE}
+# Temporarily change working directory
+manuscript_dir <- getwd()
+setwd(dirname(manuscript_dir))
+# Ensure functions and packages are installed/loaded
+source("./scripts/01_initialize.R")
+
+if (file.exists("./scripts/02_load_data.R")) {
+  source("./scripts/02_load_data.R")
+}
+
+if (file.exists("./scripts/03_preprocess_data.R")) {
+  source("./scripts/03_preprocess_data.R")
+}
+
+# get parameters
+parameters <- get_global_parameters(
+  parms_file = "./configs/parameters_public.yml"
+  ) %>%
+  update_global_parameters()
+
+# Change back the working directory.
+setwd(manuscript_dir)
+
+# Load additional packages
+library(knitr)
+library(flextable)
+library(officer)
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  cache = FALSE,
+  comment = NA,
+  fig.width=7, 
+  fig.height=5)
+
+# Compute main parameters
+n_tp_total <- 678384
+n_tp_visit <- 139729
+
+regression_results_main <- read_csv2(file = "../manuscript/tables/regression_results_stratified.csv") %>% 
+  filter(analysis == "main")
+
+```
+
+words manuscript (excluding title page, abstract, figures, tables and references): 4064/4000,
+
+words abstract: 193 / 200.
+
+# Abstract
+<!-- No more than 200 words -->
+During the COVID-19 pandemic, non-pharmaceutical interventions (NPIs) were implemented to change contact and mobility patterns, and consequently reduce virus transmission. Assessing the relation between NPIs and spatial transmission patterns is important for evaluating and designing adequate public health responses in the future. In literature, mobility data were often used to inform the spatial spread of the pandemic. Here, we compare spatial patterns of 139,729 transmission pairs that occurred during household visits in the Netherlands across three COVID-19 waves from September 2020 until May 2021. Additionally, we analyze the association between geographical transmission distance and stringency of household visit NPIs. During the September–October 2020 wave, we found dominant within-city transmission and a sharp reduction in transmission distance, which was strongest for large distances. In contrast, during the December 2020 and March–April 2021 waves, distances remained more stable and urban–rural transmission became more balanced. Moreover, stricter NPIs were associated with reduced transmission distances in five out of nine periods around NPI changes that affected household visits. These findings demonstrate that spatial transmission patterns varied greatly in different stages of the pandemic. While such structural changes were observed in mobility before, we add that they also occur in transmission events. 
+
+<!-- OLD ABSTRACT -->
+<!-- During the COVID-19 pandemic, various control measures were implemented to mitigate epidemic spread. Evaluating the relation between these measures and spatial transmission patterns is important for designing adequate public health responses. Namely, transmissions over large geographical distances are a key mediator of the speed of the epidemic and facilitate virus introduction to distant regions. In literature, mobility data were frequently used as a proxy for the spatial dynamics of an epidemic. Here, we analyzed the spatial patterns of 139.729 self-reported transmission pairs that occurred during household visits in the Netherlands from September 2020 until May 2021. We observed a general reduction in transmission distances that was disproportionately strong for large distances during the second COVID-19 wave (Sep.–Oct. '20), but not during the third (Dec. '20) and fourth wave (Mar.–Apr '21). These findings demonstrate that spatial transmission patterns varied greatly in different stages of the pandemic. Moreover, we found no consistent association between long-range transmission distances and changes in the recommended maximum number of visitors. This suggests that these policy changes did not consistently alter spatial transmission patterns, although they may still have affected overall transmission.  -->
+
+
+<!-- Abstract in terms of a message: -->
+
+<!-- -   **What is already known?** During the first wave of COVID-19, implementation of social distancing measures in Germany and the UK aligned with a disproportionately strong decrease in long-range mobility which slowed epidemic spread. -->
+
+<!-- -   **What does this study add?** Transmission events over large distances also disproportionately reduced in the Netherlands during the second wave, but these reductions did not consistently align with changes in corresponding control measures. -->
+
+<!-- -   **What do these findings mean?** Our results suggest that social distancing measures are not the only mechanism that localize transmission and in turn slow epidemic spread. -->
+
+
+
+# Abbreviations
+COVID-19, coronavirus disease 2019; NPI, non-pharmaceutical intervention; SARS-CoV-2, Severe Acute Respiratory Syndrome Coronavirus 2; s.e., standard error.
+
+# Keywords
+COVID-19, SARS-CoV-2, non-pharmaceutical intervention, control measure, household visit, pandemic, epidemic, spatial patterns, long-distance transmission, transmission pair, infector-infectee pair.
+
+\pagebreak
+# Introduction
+Social contacts and human mobility have been identified as drivers of virus transmission during the COVID-19 pandemic [@alessandretti_what_2022; @liu_rapid_2021]. Governments worldwide implemented various non-pharmaceutical interventions (NPIs) that targeted these drivers to mitigate epidemic spread. Interventions such as work-from-home policies and bans on mass gatherings focused on limiting travel and reducing contacts away from home, while household visit restrictions were introduced to curb at-home transmissions. In the Netherlands, a range of NPIs were implemented over time, and often included varying levels of the maximum number of daily household visitors [@noauthor_ministry_2022]. 
+
+Household visits accounted for a substantial share of social contacts both before and during the pandemic, and were consequently linked to transmission [@ross_household_2021]. Nevertheless, control measures aimed at reducing the number of contacts during household visits have received relatively little attention in the literature, potentially due to the complexity of evaluating a single intervention that is part of a broader bundle of NPIs. Evaluating the effects of such control measures is paramount for guiding policy decisions in future outbreaks.
+
+NPIs should not only be assessed based on common quantities such as the number of avoided transmissions or deaths, but also in terms of spatial properties. An epidemic spreads faster when the underlying contact network is well-connected and contains many long-distance contacts [@watts_collective_1998]. Transmissions over large geographical distances are catalysts in disease spread, because they allow the disease to "jump" to other regions and start satellite outbreaks. Reducing long-range transmissions will help slow epidemic spread and delay virus introduction. Therefore, NPIs should not only be assessed based on common quantities such as the number of avoided transmissions or deaths, but also in terms of spatial properties.
+<!-- Therefore, it is particularly meaningful to assess the relationship between NPIs and long-distance transmissions.  -->
+
+Spatial transmission patterns are ideally informed by the infection location of the case and their infector. In practice, the infection location of the infector is often unknown or resource intensive to collect. Using only the locations of infected cases, it is possible to infer the mean transmission distance from onset dates and the generation time distribution [@salje_estimating_2016]. To gain individual-level insights on spatial patterns, other studies turned to proxies based on mobility data using traveler panels, public transport records or by tracking the locations of mobile phone users [@pepe_covid-19_2020; @yabe_non-compulsory_2020; @araujo_unveiling_2023; @kostandova_systematic_2024; @hu_human_2021]. 
+
+Mobility studies revealed differing travel patterns across waves of the COVID-19 pandemic in many European countries [@hintermann_impact_2023; @becher_reduction_2021; @shepherd_domestic_2021; @galeazzi_human_2021; @schlosser_covid-19_2020; @gibbs_detecting_2021; @van_der_drift_changing_2022]. During the first wave, mobility often reduced substantially in a short time after the implementation of NPIs [@galeazzi_human_2021; @schlosser_covid-19_2020; @gibbs_detecting_2021; @van_der_drift_changing_2022]. In Germany, the number of trips reduced by 40% compared to a pre-pandemic baseline according to a study of the movements of 43.6 million mobile phone users [@schlosser_covid-19_2020]. This reduction was stronger for long-distance trips (≥10km, 55%) and in urban areas (48%). Similarly, mobility patterns from 4.5 million Facebook users in the United Kingdom showed a stark decrease in travel which was disproportionately strong for long-range trips after the start of the first lockdown [@gibbs_detecting_2021]. In the Netherlands, 5000 members of a representative travel panel reduced the number of trips by 45% and trip length decreased by 55% in the first three weeks of the pandemic [@van_der_drift_changing_2022]. In subsequent COVID-19 waves, reductions in travel distance were often more gradual and less pronounced [@hintermann_impact_2023; @becher_reduction_2021; @shepherd_domestic_2021]. In Switzerland, the daily travel distance of 1600 people reduced by 55% in two weeks in the first wave and only by 40% over the course of months during later waves [@hintermann_impact_2023]. 
+Mobility data provide valuable insights into the differing travel patterns between COVID-19 waves and the changes in travel distance in response to NPIs. Yet, these studies leave open whether changes in mobility also translate to changes in mobility of infected people and thus transmission far from where they were infected themselves. Here, we examine `r format(n_tp_visit, big.mark = ",", scientific = FALSE)` SARS-CoV-2 transmission pairs with known home locations of both infectees and their infectors. These transmissions occurred during household visits in the Netherlands between September 2020 and May 2021.
+
+The first objective of this article is to compare spatial transmission patterns of household visits across three COVID-19 waves in this period. We assess spatial patterns in terms of the geographical distance between infectors and infectees, and the direction and proportion of urban–rural transmission. As a secondary objective, we evaluate the association between long-range transmission distance and changes in NPI stringency for household visits. We focus on long-distance transmission because of its crucial role in disease spreading. In line with observations from mobility data, we expect more stringent control measures to be associated with a decline in long-range transmission and vice versa [@schlosser_covid-19_2020; @gibbs_detecting_2021]. 
+
+# Methods
+A large dataset of SARS-CoV-2 transmissions was collected during routine surveillance of the COVID-19 pandemic in the Netherlands. Municipal health centers recorded the age, sex, and postal code of each case who tested positive for SARS-CoV-2. Additionally, they often registered the date of symptom onset, transmission setting, and most likely infector. We constructed a set of transmission pairs by linking infected cases to their infector, but only when the infector was also registered as a case. We refer to Backer et al. for a complete description of data collection, cleaning, and processing [@backer_who_2026].
+
+We restricted the analysis to pairs for which transmission occurred during a household visit between September 1, 2020 and May 31, 2021. This study period loosely aligned with the second (Sep-Oct 2020), third (Dec 2020) and fourth COVID-19 waves (Mar-Apr 2021) in the Netherlands (Figure \@ref(fig:timeseries)A) [@noauthor_national_nodate]. This period was characterized by multiple lockdowns of varying levels of stringency and a largely unvaccinated fraction of the population [@backer_estimating_2025]. Prior to September 2020, the number of registered pairs was too small for analysis, which meant that the period of the first COVID-19 wave (Mar-Apr 2020) was excluded. 
+
+We screened the official COVID-19 timeline of the Dutch government for curfews and all tightening and loosening NPI changes that restricted household visits in the study period (Figure 1B) [@noauthor_ministry_2022]. We assumed that all other implemented control measures during this period did not affect household visits. 
+
+## Analyzing spatial patterns of household visit transmissions across COVID-19 waves
+As a first measure of spatial transmission patterns, we considered the distance between the residences of infectees and infectors. We approximated residence locations by the center of the corresponding postal code region. True dates of transmission were unknown, and we assumed them to occur on the date of symptom onset of the infector. If the date of symptom onset was also unknown, we estimated this transmission date with the date of the positive test minus two days (for details, see S1-S2). We arranged distances by the date of transmission and assessed the daily time series of transmission distances at the 25%, 50%, 75%, 85%, and 95% quantiles. We also calculated relative transmission distances per quantile as a percentage of their mean values between September 2020 and May 2021. We computed the seven-day rolling average of all time series to smooth out day-of-the-week effects. We qualitatively compared these time series across the three COVID-19 waves. 
+
+Additionally, we examined the proportion and direction of urban–rural transmission. To compare waves, we selected six three-week periods corresponding to the three wave peaks and preceding troughs. We linked the postal code of each infector and infectee with an urbanicity level, ranging from 1 (urban) to 5 (rural), based on address density (for details, see S3). For all six periods, we computed the percentage of transmission pairs corresponding to each of the 5 $\times$ 5 combinations of infector and infectee urbanicity levels. Furthermore, we distinguished within-region from between-region transmission for each percentage by computing the fraction of pairs with a transmission distance below and above 10 kilometers. 
+
+## Associating long-range transmission distance and household visit NPI stringency
+We formulated a linear quantile regression model to investigate the association between transmission distance and NPI stringency for household visits. We expected an increase in stringency to align with a decline in transmission distance and vice versa. This expectation was based on analogous observations of mobility networks, where stricter control measures induced a decline in trip length [@schlosser_covid-19_2020; @gibbs_detecting_2021]. Given that these observations were especially pronounced for long-range trips, we opted for quantile regression at the 85% quantile instead of regression around the mean [@koenker_regression_1978]. Instead of incorporating all NPI changes on household visits into a single model, each change was modeled separately to allow interpretation of differing contexts over time. This avoided long-term trends in adherence from conflating findings.
+
+The transmission distance of each pair served as the continuous outcome variable. As a primary explanatory variable, we defined a stringency indicator to specify whether a transmission took place during a stricter or looser regime with respect to an NPI change. The indicator equaled 1 for transmissions within the more stringent regime, and 0 for the less strict period. Each fit was carried out with transmission pairs with a date of transmission within two weeks of the measure change. This choice avoided day-of-the-week differences in reporting and ensured that sufficient pairs were included. In times of fast renewal of control policies (e.g., December 2020), the four-week inclusion windows of certain NPI changes overlapped with other changes. Therefore, we shortened the data inclusion windows in these instances to exclude prior or subsequent measure changes (Table S1).
+
+To assess whether the association was modified by heterogeneity in age and urbanicity, we considered an unstratified regression model without covariates as well as five stratified models. As a first stratification, we distinguished four age groups for the infectee: 0-17, 18-34, 35-59 and 60+ years old. Second, we split infectees into urban and rural groups based on urbanicity level: 1-2 and 3-5, respectively. Third, we stratified transmission pairs based on whether infectors and infectees shared the same urbanicity level. We expected transmission distance to be positively associated with differences in urbanicity level [@santana_covid-19_2023], because highly urban and rural areas tend to be further apart than areas of similar urbanicity. As fourth and fifth stratifications, we considered the same age and urbanicity level groups for the infector instead of the infectee. 
+
+As a sensitivity analysis, we repeated the regression analysis for different choices of parameters. First, we investigated the association of NPI stringency with transmission distance at the 75%, 80%, and 90% quantiles. Second, we changed the four-week data inclusion window to two-week and six-week periods, while correcting window lengths to prevent overlapping measure changes, as before. 
+
+To avoid overfitting, we required that there were at least 10 transmission pairs with a distance larger than the `r format(100*parameters$quantile_main, big.mark = ",", scientific = FALSE)`% quantile of interest [@harrell_regression_2015] in each stratification. We chose the `r format(100*parameters$quantile_main, big.mark = ",", scientific = FALSE)`% quantile because this was the largest quantile that met the overfitting criterion. We performed model fitting with R, version 4.5.2, using the package "quantreg" [@r_core_team_r_2021; @koenker_quantreg_2025]. We computed standard errors and two-sided P values using bootstrapping with `r format(parameters$bootstrapping_resamples, big.mark = ",", scientific = FALSE)` replications. We considered P values less than 0.05 as significant.
+
+All results can be reproduced using code on GitHub. Data regarding NPI changes [@noauthor_ministry_2022], daily counts of COVID-19 cases in the Netherlands [@noauthor_national_nodate] and urbanicity characteristics per postal code [@noauthor_central_nodate] are open-source data. For privacy reasons, the original dataset of transmission pairs is not publicly available. Instead, we included an anonymized version of the transmission pair data on GitHub for which the distances and dates of transmission have been perturbed while preserving relations between variables. 
+
+<!--  why do we stratify -->
+<!-- - age: mobility patterns are heterogeneous by age, so we are interested how that works for transmissions. -->
+<!-- - urbanicity. Is there a difference in assocation between rural and urban people?  -->
+<!-- - absdiff. The preliminary analysis shows that increase difference in urbanicity means longer distances. So stratifying by absdiff = 0 shows whether the association remains in the absence of a shift in absdiff.   -->
+
+
+# Results
+From a total of `r format(n_tp_total, big.mark = ",", scientific = FALSE)` transmission pairs, we removed 189,613 pairs outside of the analysis window between September 2020 and May 2021. The remaining pairs consisted for approximately 56%, 29%, and 15% of within-household, household visit and other settings, respectively. By selecting only transmission pairs with a household visit setting, we excluded 348,316 pairs. After removing an additional 726 pairs for containing unknown or non-existent postal codes of the infector or infectee, we kept `r format(n_tp_visit, big.mark = ",", scientific = FALSE)` pairs for analysis (see Tables S2-S4 for counts per age group and urbanicity level).
+
+We identified nine changes in NPIs that potentially affected transmissions during household visits (Figure \@ref(fig:timeseries)B). These changes consisted of two kinds; curfews and limits on the maximum number of people who could be invited daily at home ranging from one to six guests over the study period. The Dutch government implemented a curfew between 9:00 PM and 4:30 AM on January 20, 2021, which lasted until March 31, 2021, when the start time became 10:00 PM. The curfew was fully lifted on April 29, 2021. 
+<!-- The rapid succession of several measure changes in December 2020 led to shortened data inclusion periods for the quantile regression models.  -->
+
+<!-- ```{r echo = FALSE, tab.id = "measurechanges", ft.align="left", tab.cap="Description of all measure changes related to household visits between September 1, 2020 and May 31, 2021. The maximum number of visitors refers to the number of people older than 12 years who were allowed to visit a household daily from the day of the measure change onward."} -->
+<!-- # Set defaults for the formatting of the table -->
+<!-- set_flextable_defaults( -->
+<!--   font.size = 12, -->
+<!--   theme_fun = theme_vanilla, -->
+<!--   background.color = "#EFEFEF") -->
+
+<!-- control_measures_visit %>%  -->
+<!--   select(measure_change_number, measure_change_date, measure_change_type, max_visitors, curfew) %>%  -->
+<!--   flextable() %>% -->
+<!--   autofit() %>% -->
+<!--   set_header_labels(measure_change_number = "Measure change \nnumber", -->
+<!--                     measure_change_date = "Measure change \ndate",  -->
+<!--                     measure_change_type = "Measure change \ntype", -->
+<!--                     max_visitors  = "Maximum number \nof visitors", -->
+<!--                     curfew = "Curfew") %>% -->
+<!--   padding(padding.top = 2, part = "body") %>%  -->
+<!--   padding(padding.bottom = 10, part = "body") %>%  -->
+<!--   bg(bg = "lightgrey", part = "header") %>%  -->
+<!--   flextable::font(fontname = "Calibri", part = "all") %>% -->
+<!--   width(width = c(0.85, 0.96, 0.96, 1.2, 2.5)) %>% -->
+<!--   align(j = c(1), align = "center", part = "body") %>% -->
+<!--   align(j = c(2, 3, 4, 5), align = "left", part = "body") %>% -->
+<!--   align(align = "left", part = "header") -->
+<!-- ``` -->
+
+
+## Spatial dynamics of household visit transmissions across three COVID-19 waves
+To compare spatial transmission patterns between COVID-19 waves, we first considered the transmission distance distribution over time (Figure \@ref(fig:timeseries)). We found a qualitative difference between the second wave and the third and fourth waves. During the initial phase of the second wave in late September transmission distances reduced substantially. In the span of two weeks, the distance corresponding to the 85% quantile dropped from 20–25 km to 10–15 km. This decrease in distance occurred while the number of COVID-19 cases was rising. Around the peak of the second wave in mid-October, the upper quantiles of transmission distances started to rebound again. 
+
+```{r timeseries, error = FALSE, echo = FALSE, include = TRUE, warning = FALSE, fig.show="hold", fig.width=7, fig.height=5.25, fig.cap="Time series of the data from September 01, 2020 until May 31, 2021. (A) Daily number of COVID-19 cases in the Netherlands. (B) Nine NPI changes affecting household visits. (C) Transmission distance distribution at multiple quantiles as rolling weekly average. (D) Relative difference of the transmission distance compared to its mean over the entire study period for multiple quantiles."}
+
+knitr::include_graphics("../manuscript/figures/combined_timeseries_plots.png")
+
+```
+
+In contrast to the second wave, we did not observe a major decrease in distance at the start of the third or fourth wave in early December 2020 and April 2021, respectively. The absence of large reductions was consistent across the quantiles. Instead, the transmission distances remained relatively stable throughout these waves, apart from two temporary surges around Christmas (December 25-26, 2020) and Easter (April 4, 2021). From mid October 2020, we observed a gradual incline which continued until May 2021. Throughout this entire period, transmission distances were generally smaller than in early September 2020. 
+
+The reduction in transmission distances in late September 2020 was not homogeneous over all distances (Figure \@ref(fig:timeseries)D). By comparing the daily levels of transmission distances with their overall mean between September 2020 and May 2021, we observed that the reduction was strongest for long distances. At the 95% quantile transmission distances dropped from 80 percent above the mean level to 60 percent below, as opposed to 60 percent above and 20 percent below the mean level of the 25% quantile.
+
+```{r UrbanicityMatrices, error = FALSE, echo = FALSE, include = TRUE, warning = FALSE, fig.show="hold", fig.width=7, fig.height=5.25, fig.cap="Direction of urban–rural transmissions for six three-week periods corresponding to the peaks (top row) and preceding troughs (bottom row) of the three COVID-19 waves between September 2020 and May 2021. $N$ denotes the total number of transmission pairs in each period. Infector and infectee urbanicity levels range from 1 (urban) to 5 (rural) based on population density. Darker shaded tiles represent higher percentages of transmission pairs. Horizontal bars display the fraction of within-region (<10km; pink) and between-region (≥10km; red) transmission."}
+
+knitr::include_graphics("../manuscript/figures/combined_urbanicity_matrices.png")
+
+```
+
+As a second aspect of the spatial transmission dynamics, we compared the proportion and direction of urban–rural transmission between peaks and preceding troughs of the three waves (Figure \@ref(fig:UrbanicityMatrices)). Approximately half of the transmissions took place between infectors and infectees with the same urbanicity level. This proportion remained remarkably stable both across the three epidemic waves as well as during peaks and troughs (range 48.5–51.2%). At a finer scale, the composition of equal-urbanicity transmissions shifted from a high fraction of urban-to-urban transmission in September and October 2020 towards a balance between urban-to-urban and rural-to-rural transmission from November 2020 onwards. 
+<!-- This suggests that transmission was more concentrated in urban areas before and during the second wave, whereas later waves were characterized by diffuse spread in terms of urbanicity levels.  -->
+
+We did not observe a clear dominant direction in urban–rural transmission. The difference in urban‑to‑rural transmission (infectee urbanicity level > infector urbanicity level) minus rural‑to‑urban transmission (infectee urbanicity level < infector urbanicity level) ranged from −1.6% to +0.6% across the six periods. This indicates that both directions contributed in roughly equal terms to the spatial spread throughout all periods. 
+
+To investigate the proportion of local and non-local transmission, we used a threshold of 10 kilometers (Figure \@ref(fig:UrbanicityMatrices)). The fraction of non-local transmission increased with growing absolute differences in urbanicity levels between infectees and infectors in all six periods. A large difference likely resulted in a high fraction of non-local transmissions, because regions of differing urbanicity are often geographically separated. However, regions of equal urbanicity need not be close together (for example, two dense city centers in different locations of the country). Therefore, it is remarkable that most transmissions between infectors and infectees with equal urbanicity levels happened within a distance of 10 kilometers. This implies that the high proportion of urban transmission during the second COVID-19 wave consisted predominantly of within-city transmission.
+
+## Association of long-range transmission distance and household visit NPI stringency
+
+```{r echo = FALSE, tab.id = "stratificationage", ft.align="center", tab.cap="Estimated effects of changed stringency on the distance between infector’s and infectee’s home postcode in household transmissions using quantile regression at the 85th percentile. Regression coefficients in kilometers with corresponding standard errors for the full regression analysis, and stratifications based on age groups of infectees. The number of transmission pairs includes all transmission pairs within the four-week window surrounding the NPI change in the Netherlands. Underlined values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 10, 
+  font.family = "Calibri",
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+table_regr_res_strat_age <- regression_results_main %>% 
+  left_join(.,
+    control_measures_visit %>% 
+      select(measure_change_date, n_tp)
+  ) %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_age_infee_0_18, coef_age_infee_18_35, coef_age_infee_35_60, coef_age_infee_60_inf) %>%
+  flextable() %>%
+ # autofit() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_age_infee_0_18 = "0-17", 
+                    coef_age_infee_18_35 = "18-34", 
+                    coef_age_infee_35_60 = "35-59", 
+                    coef_age_infee_60_inf = "60+") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.9, 0.98, 0.9, 0.85, 0.9, 0.85, 0.85)) %>% 
+  align(align = "center", part = "body", j = 4:7) %>%
+  align(align = "center", part = "body", j = 1:3) %>%
+  align(align = "center", part = "header") %>%
+  padding(padding.bottom = 5, part = "body") %>%
+  padding(padding.top = 2, part = "body")
+
+
+table_regr_res_strat_age <- table_regr_res_strat_age %>%
+  style(i = which(regression_results_main$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_age_infee_0_18 < 0.05), j = "coef_age_infee_0_18", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_age_infee_18_35 < 0.05), j = "coef_age_infee_18_35", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_age_infee_35_60 < 0.05), j = "coef_age_infee_35_60", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_age_infee_60_inf < 0.05), j = "coef_age_infee_60_inf", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header")
+
+table_regr_res_strat_age  %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change",                                       # for measure_change_date
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel",                                       # for coef_unstratified
+      "Stratified by age group of infectees",# merged over last 4 cols
+      "", "", ""                                # placeholders to merge
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 =7)%>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>%
+  vline(j = c(1, 2,3), border = fp_border_default())
+  
+```
+
+We observed heterogeneity in association across age groups of infectees, with adults aged 18-59 years showing an inverse association for most NPI changes, while results for 0-17 and 60+ age groups were more mixed (Table \@ref(tab:stratificationage)). This difference between age groups was especially pronounced for the NPI changes of September 29, 2020, when the overall inverse association was mainly driven by the 18-59 year olds. On the other hand, all age groups displayed a negative association for the two NPI changes surrounding Christmas (December 24 and 27, 2020). We observed a similar pattern when the curfew was lifted on April 29, 2021, although only results for 18-59 year olds were statistically significant. 
+
+The results remained similar in sign when stratifying by urbanicity level of the infectee and absolute difference in urbanicity (Table \@ref(tab:stratificationurb)). We found only limited differences between infectees living in urban (levels 1-2) and rural (levels 3-5) areas, although fewer NPI changes reached statistical significance in the stratified models. Infectors and infectees with differing urbanicity levels generally showed a stronger association, because distances are larger on average. Nevertheless, pairs with comparable urbanicity still showed a negative association for three NPI changes. In particular, transmission distances declined among pairs with comparable urbanicity surrounding the NPI change of September 29, 2020. 
+
+Overall, results based on stratification by age groups and urbanicity levels of the infector and were comparable to the results for infectees (Tables S5-S6). Sensitivity analyses that varied quantiles showed that effect sizes were generally larger for higher quantiles because of larger distances (Tables S7-S12). Varying the data inclusion windows did not greatly influence results, although fewer coefficients were statistically significant for the two-week period, likely due to smaller numbers of transmission pairs (Tables S13-S16). 
+
+
+```{r echo = FALSE, tab.id = "stratificationurb", ft.align="center", tab.cap="Estimated effects of changed stringency on the distance between infector’s and infectee’s home postcode in household transmissions using quantile regression at the 85th percentile. Regression coefficients in kilometers with corresponding standard errors for the full regression analysis, and stratifications based on the urbanicity level of infectees as well as the absolute difference in urbanicity levels between infectees and infectors. The number of transmission pairs considers all pairs in the four-week window surrounding the NPI change. Values indicated in bold represent statistical significance at level 0.05."}
+
+# Set defaults for the formatting of the table
+set_flextable_defaults(
+  font.size = 9.8, 
+  theme_fun = theme_vanilla,
+  background.color = "#EFEFEF")
+
+# Create the table
+table_regr_res_strat_urb <- regression_results_main %>% 
+  select(measure_change_date, n_tp, coef_unstratified, coef_urb_infee_12, coef_urb_infee_345, coef_urb_absdiff_0, coef_urb_absdiff_1234) %>% 
+  flextable() %>%
+  set_header_labels(measure_change_date = "Date of \n NPI change", 
+                    n_tp = "Number of \ntransmission\npairs",
+                    coef_unstratified = "Full, \nunstratified \nmodel", 
+                    coef_urb_infee_12 = "Urban levels: 1-2", 
+                    coef_urb_infee_345 = "Rural levels: 3-5",
+                    coef_urb_absdiff_0 = "Equal",
+                    coef_urb_absdiff_1234 = "Different") %>%
+  bg(bg = "lightgrey", part = "header") %>% 
+  flextable::font(fontname = "Calibri", part = "all") %>%
+  width(width = c(0.8, 0.98, 0.9, 0.95, 0.9, 1.0, 1.0)) %>% 
+  padding(padding.bottom = 5, part = "body") %>% 
+  padding(padding.bottom = 2, part = "body")
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  add_header_row(
+    values = c(
+      "Date of \n NPI change", 
+      "Number of \ntransmission\npairs",
+      "Full, \nunstratified \nmodel", 
+      "Stratified by urbanicity \n level of infectees",# merged over last 4 cols
+      "", 
+      "Stratified by difference\n in urbanicity levels",
+      ""                                
+    ),
+    top = TRUE
+  ) %>%
+  merge_h_range(part = "header", i = 1, j1 = 4, j2 = 5) %>%
+  merge_h_range(part = "header", i = 1, j1 = 6, j2 = 7) %>%
+  merge_v(part = "header", j = 1) %>% 
+  merge_v(part = "header", j = 2) %>% 
+  merge_v(part = "header", j = 3) %>% 
+  vline(j = c(1, 2, 3, 5), border = fp_border_default())
+
+table_regr_res_strat_urb <- table_regr_res_strat_urb %>%
+  style(i = which(regression_results_main$p_unstratified < 0.05), j = "coef_unstratified", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_urb_infee_12 < 0.05), j = "coef_urb_infee_12", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_urb_infee_345 < 0.05), j = "coef_urb_infee_345", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_urb_absdiff_0 < 0.05), j = "coef_urb_absdiff_0", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  style(i = which(regression_results_main$p_urb_absdiff_1234 < 0.05), j = "coef_urb_absdiff_1234", pr_t = fp_text_default(underlined = TRUE, bold = TRUE, font.family = "Calibri"), part = "body") %>%
+  align(align = "center", part = "body") %>%
+  align(align = "center", part = "header") 
+
+table_regr_res_strat_urb
+```
+
+
+
+
+<!-- What do we see: -->
+<!-- - generally a negative association across NPI changes. Though overall results are inconclusive -->
+<!-- - 29 sep 2020. During the start of the second wave, we see that mainly adults <60 are driving the negative association. The association is also negative for absdiff of 0, which means that the observed association cannot be explained fully by an increase in the group of absdiff > 0, which tend to live further apart.  -->
+
+<!-- - We see that the removal of the curfew, the 18-35 show the largest increase in distance.  -->
+
+
+# Discussion
+In this study, we used transmission data of household visits in the Netherlands during the COVID-19 pandemic to compare the spatial patterns across three waves from September 2020 to May 2021. Results revealed a large and rapid reduction in geographical transmission distance and a considerable contribution of within-city transmission during the second wave. This indicated that spatial spread temporarily was both more local and urban. In later waves, transmission distances did not exhibit major fluctuations and urban-rural transmission was more balanced. Moreover, we analyzed the association between transmission distance and NPI stringency for control measures changes regarding household visits. We found a statistically significant inverse association in five out of nine NPI changes. These findings aligned with our expectation that stricter control measures are associated with a reduction in transmission distance. 
+
+We found that the fraction of within-city transmission was substantially higher in the second wave compared to later waves. To verify that this result was not due to intensified contact-tracing of municipal health centers in cities in this period, we computed the fraction of traced infectors to total cases for all urbanicity levels (for details, see S5). This showed that the tracing intensity was similar across urbanicity levels, which supported our finding that household visit transmissions in cities were more prevalent during this period.
+
+Not all observed spatial quantities varied across waves. Transmissions were consistently equally split between urban-to-rural and rural-to-urban transmissions, suggesting that there was no clear direction in urban–rural transmission. We note that the data did not indicate whether the infector or infectee traveled. An urban-to-rural transmission only means that the infectee and infector live in urban and rural areas, but not necessarily that the urban infector traveled to the rural area. 
+
+Our results share traits with mobility patterns in European countries in the first wave [@galeazzi_human_2021; @schlosser_covid-19_2020; @gibbs_detecting_2021; @van_der_drift_changing_2022]. The abrupt decay in transmission distance, which was strongest for large distances during the second wave in our study, was also observed for travel distance in Germany and the UK in the first wave. In both instances, these reductions were followed by a more gradual rebound in distance. Furthermore, mobility studies in Switzerland also showed that the variability in travel distance was greater in early waves compared to later waves [@hintermann_impact_2023].
+
+<!-- ## Association -->
+Next, we found that long-range transmission distance was inversely associated with NPI stringency for five out of nine control measure regarding household visits. We expect that NPI changes were likely not the only driver of changes in transmission distance. First, we note that the decline in long-range transmission distances in late September 2020 had started already prior to the actual tightening NPI change of September 29, 2020. This suggests that people had different motivations for changing their visit behavior and that the policy change at most added to the decline in transmission distances. Second, we expect that public holidays during the Christmas period would have increased transmission distances regardless of the temporary relaxation of the allowed number of household visitors between December 24 and 27, 2020. Third, the gradually increasing trend in transmission distance during the third and fourth waves shows that tightening changes in NPIs on household visits in this period reduced distance only temporarily. This trend concurs with varying levels of adherence and support for these NPIs suggesting that behavioral changes also played a role in people resuming long-distance household visits after the second wave (Figure S1). 
+
+<!-- ## Strengths  -->
+A strength of this study lies in the extensive, longitudinal transmission pair dataset to inform the spatial dynamics of the epidemic. The geographical distance between the home addresses of the infector and infectee provides a more direct measure of spatial spread compared to proxies based on mobility data. Furthermore, the setting-specific data enabled us to evaluate single control measures regarding household visits in relation to the spatial patterns of corresponding transmissions. Typically, evaluating a single intervention is convoluted because they often belong to a set of NPIs and the used outcome measure (e.g., reproduction number; the average number of transmissions caused by a typical infected case) does not distinguish between settings [@backer_estimating_2025]. 
+
+<!-- ## Limitations -->
+This study also has several limitations. Transmission data restricted the analysis to periods with sufficiently many cases and implemented contact tracing. Therefore, we were not able to study the first COVID-19 wave (Mar-Apr 2020), while this period showed great variations in mobility patterns in many European countries [@galeazzi_human_2021; @schlosser_covid-19_2020; @gibbs_detecting_2021; @van_der_drift_changing_2022]. Moreover, the use of transmission data introduced a collection bias, where pairs could only be recorded when the infector and infectee knew each other. We believe this bias is limited by focusing solely on transmissions during household visits and corresponding NPI changes.
+
+<!-- ## Conclusions -->
+In conclusion, our study demonstrated that household visit transmissions became more local and long-range transmissions reduced disproportionately in the Netherlands during the second COVID-19 wave in September and October 2020. While such structural changes have previously been observed in mobility data, we have shown that they also occur in actual transmissions. In later waves a gradually increasing trend in transmission distance aligned with decreasing adherence indicating that stricter control measures in this period reduced distance only temporarily. Although we did not consider the overall effectiveness of these measures, this does demonstrate the complex relationship between the spatiotemporal dynamics and NPIs. 
+
+<!-- Yet, this decrease in long-distance transmissions was not observed in later waves, indicating that behavioral responses changing spatial patterns were not consistent over the course of the pandemic. This study did reveal an inverse association between long-distance transmission and NPI stringency for household visits, but the association was not consistent over all NPI changes. Although we did not consider the overall effectiveness of these measures, this does demonstrate the complex relationship between the spatiotemporal dynamics and NPIs.  -->
+
+The findings underscore the importance of spatial patterns when monitoring epidemic spread. Long-distance transmissions were already known to be a mediator of the speed of the epidemic and to be key in the introduction of a virus to distant regions [@keeling_networks_2005; @pastor-satorras_epidemic_2015]. Our results show that the presence of these long-range transmissions can vary substantially in different phases of the pandemic. The continued collection and analysis of spatial transmission data or mobility data can further improve prediction of epidemic spread in future outbreaks and guide public health decision making. 
+
+
+
+<!-- ## Potentional explantations. -->
+<!-- ## 1. Time component, there might be different patterns in different stages of the pandemic.  -->
+
+<!-- ## 2. Other of spatial dynamics, such as adherence levels, pandemic fatigue [@sun_effectiveness_2022; @backer_estimating_2025], perceived pandemic severity, media coverage, weather, season, holidays etc. -->
+
+<!-- ## 3. When the spatial patterns do not change in 2021, there cannot be an association with measures.  -->
+
+<!-- We identified several potential explanations for the observed spatiotemporal patterns and limited alignment with corresponding NPIs. First, the spatial dynamics of the are not only based on the implementation of control measures, but a complex mixture of behavioral factors such as adherence levels, pandemic fatigue, perceived pandemic severity [@sun_effectiveness_2022; @backer_estimating_2025]. During early stages of the pandemic, compliance to control measures or high perceived pandemic severity might explain the observed changes to the the spatial. We have not been able to include measured adherence levels to control measures or perceived pandemic severity, due to a lack of sufficiently fine-grained data. Instead, we relied on a proxy in terms of the number of daily COVID-19 cases.  -->
+<!-- Second, the implementation or lifting of NPIs are likely not the only drivers that affect the spatial dynamics of the epidemic. Othe such as adherence levels, pandemic risk perception and aversion, media coverage, weather, season and holidays.  -->
+<!-- apart from adherence to control measures, there may be other drivers such as pandemic fatigue that affect spatial spread. -->
+<!-- Moreover, these data can be used to reveal differences in the travel behavior of infectious individuals and the general population by comparing them to mobility data.  -->
+
+
+<!-- Add a sentence including source regarding other explanations for changes in human behavior. Acceptance levels, perceived pandemic severity, media coverage, weather etc.. -->
+<!-- This provides a nuance to ...  -->
+
+<!-- We identified several strengths of this study. -->
+
+<!-- 1. This study is unique because it used location data of both the infectee and infector of actual transmissions to inform the spatial spread of COVID-19. This provides a more direct measurement compared to using only the location of the infected case, or proxies based on mobility data. -->
+
+<!-- 2. The dataset of transmission pairs is extensive, longitudinal, nation-wide and reasonably representative of the Dutch population. -->
+
+<!-- 3. By utilizing transmission setting information, we were able to associate spatial changes in transmissions with a single control measure. Generally, it is complicated to evaluate single measures because they are often part of a broader bundle of simultaneously implemented control measures which obscures their separate relations.  -->
+
+<!-- 4. This study demonstrates that the spatial patterns in mobility and transmission are similar, which corroborates the use of mobility data as a real-time proxy for the spatial dynamics of the epidemic.  -->
+
+<!-- 5. We evaluate household visit transmissions which was underexposed in literature.  -->
+
+<!-- This study also has several limitations. -->
+
+<!-- 1. By only considering the transmission distances corresponding to household visits, we ignored the indirect effects of people spending time differently due to restrictions. Possibly, people got infected during the activity that replaced the visit. In turn, this affected the distance distribution of transmissions with a different setting, which was not taken into account in this study. -->
+
+<!-- 2. We did not consider changing levels of public acceptance for control measures as another potential explanation for the observed spatial transmission patterns.  -->
+
+
+
+<!-- ## Acknowledgements -->
+
+# Funding
+
+Ministry of Health, Welfare and Sport of the Netherlands.
+
+# References
+
+::: {#refs}
+:::
+

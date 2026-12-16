@@ -1,0 +1,29 @@
+measure_change_date;measure_change_setting;days_since_previous_change;days_until_next_change;measure_change_type;max_visitors;curfew;description;period_end_date;period_start_date;period_length;period_length_after;period_length_before
+2020-03-13;Visit;Inf;11;Tightening;Inf;No curfew;Avoid social contacts and no concrete limits on number of household visitors;NA;NA;NA;NA;NA
+2020-03-24;Visit;11;99;Tightening;3;No curfew;maximum number of daily visitors to a household older than 12 years old;NA;NA;NA;NA;NA
+2020-07-01;Visit;99;49;Loosening;Inf;No curfew;maximum number of daily visitors to a household older than 12 years old;NA;NA;NA;NA;NA
+2020-08-19;Visit;49;41;Tightening;6;No curfew;maximum number of daily visitors to a household older than 12 years old;NA;NA;NA;NA;NA
+2020-09-29;Visit;41;36;Tightening;3 (previously 6);No curfew;maximum number of daily visitors to a household older than 12 years old;2020-10-12;2020-09-15;14;14;14
+2020-11-04;Visit;36;14;Tightening;2;No curfew;maximum number of daily visitors to a household older than 12 years old;2020-11-17;2020-10-21;14;14;14
+2020-11-18;Visit;14;27;Loosening;3;No curfew;maximum number of daily visitors to a household older than 12 years old;2020-12-01;2020-11-04;14;14;14
+2020-12-15;Visit;27;9;Tightening;2;No curfew;maximum number of daily visitors to a household older than 12 years old;2020-12-23;2020-12-01;14;9;14
+2020-12-24;Visit;9;3;Loosening;3;No curfew;maximum number of daily visitors to a household older than 12 years old;2020-12-26;2020-12-15;14;3;9
+2020-12-27;Visit;3;24;Tightening;2;No curfew;maximum number of daily visitors to a household older than 12 years old;2021-01-09;2020-12-24;14;14;3
+2021-01-20;Visit;24;70;Tightening;1;Between 9:00 PM and 4:30 AM;maximum number of daily visitors to a household older than 12 years old;2021-02-02;2021-01-06;14;14;14
+2021-03-31;Visit;70;29;Loosening;1;Between 10:00 PM and 04:30 AM;maximum number of daily visitors to a household older than 12 years old;2021-04-13;2021-03-17;14;14;14
+2021-04-29;Visit;29;37;Loosening;2;No curfew;maximum number of daily visitors to a household older than 12 years old;2021-05-12;2021-04-15;14;14;14
+2021-06-05;Visit;37;21;Loosening;4;No curfew;maximum number of daily visitors to a household older than 12 years old;NA;NA;NA;NA;NA
+NA;Visit;21;14;Loosening;Inf;No curfew;Unlimited (no restriction, but advice to keep 1.5m distance);NA;NA;NA;NA;NA
+2020-03-12;Work;Inf;3;Tightening;NA;NA;Announcement: Work from home as much as possible. Implementation: Immediate.;NA;NA;NA;NA;NA
+2020-03-15;Work;3;8;Tightening;NA;NA;Announcement: All people who can work from home should do so. Non-essential workplaces to close. Implementation: Immediate (schools, bars, restaurants closed).;NA;NA;NA;NA;NA
+2020-03-23;Work;8;29;Tightening;NA;NA;Announcement: All gatherings banned until 1 June, stricter enforcement of home working. Implementation: Immediate.;NA;NA;NA;NA;NA
+2020-04-21;Work;29;20;Unchanged;NA;NA;Announcement: Home working advice continued until at least 20 May. Implementation: Immediate.;NA;NA;NA;NA;NA
+2020-05-11;Work;20;51;Unchanged;NA;NA;Announcement: 06 May. Easing of lockdown, but work from home advice remains unchanged. Implementation: From 11 May 2020 (for some sectors, e.g. contact professions).;NA;NA;NA;NA;NA
+2020-07-01;Work;51;49;Loosening;NA;NA;Announcement: 24 Jun. Some workplaces (offices) may reopen if 1.5m distancing is possible, but home working remains the norm. Implementation: From 1 July 2020;NA;NA;NA;NA;NA
+2020-08-19;Work;49;56;Tightening;NA;NA;Announcement: 18 Aug. Work from home unless absolutely impossible, following rise in cases. Implementation: Immediate.;NA;NA;NA;NA;NA
+2020-10-14;Work;56;21;Tightening;NA;NA;Announcement: 13 Oct. Home working is mandatory unless impossible, office can be fined for non-compliance. Implementation: Immediate.;NA;NA;NA;NA;NA
+2020-11-04;Work;21;41;Tightening;NA;NA;Announcement: 03 Nov. Urgent advice to limit home visits and reinforce working from home. Implementation: Immediate.;2020-11-17;2020-10-21;14;14;14
+2020-12-15;Work;41;39;Tightening;NA;NA;Announcement: 15 Dec. All non-essential shops, schools, and workplaces closed. Strongest advice to work from home. Implementation: Immediate;2020-12-23;2020-12-01;14;9;14
+2021-01-23;Work;39;59;Unchanged;NA;NA;Announcement: Curfew from 21:00-04:30, workplaces only accessible for essential workers. Implementation: Immediate.;NA;NA;NA;NA;NA
+2021-03-23;Work;59;70;Unchanged;NA;NA;Announcement: Some restrictions eased, but home working advice remains. Implementation: Immediate.;NA;NA;NA;NA;NA
+2021-06-01;Work;70;Inf;Unchanged;NA;NA;Announcement: Some reopening, but work from home advice continues. Implementation: Immediate.;NA;NA;NA;NA;NA
