@@ -77,16 +77,6 @@ During the COVID-19 pandemic, non-pharmaceutical interventions (NPIs) were imple
 <!-- During the COVID-19 pandemic, various control measures were implemented to mitigate epidemic spread. Evaluating the relation between these measures and spatial transmission patterns is important for designing adequate public health responses. Namely, transmissions over large geographical distances are a key mediator of the speed of the epidemic and facilitate virus introduction to distant regions. In literature, mobility data were frequently used as a proxy for the spatial dynamics of an epidemic. Here, we analyzed the spatial patterns of 139.729 self-reported transmission pairs that occurred during household visits in the Netherlands from September 2020 until May 2021. We observed a general reduction in transmission distances that was disproportionately strong for large distances during the second COVID-19 wave (Sep.–Oct. '20), but not during the third (Dec. '20) and fourth wave (Mar.–Apr '21). These findings demonstrate that spatial transmission patterns varied greatly in different stages of the pandemic. Moreover, we found no consistent association between long-range transmission distances and changes in the recommended maximum number of visitors. This suggests that these policy changes did not consistently alter spatial transmission patterns, although they may still have affected overall transmission.  -->
 
 
-<!-- Abstract in terms of a message: -->
-
-<!-- -   **What is already known?** During the first wave of COVID-19, implementation of social distancing measures in Germany and the UK aligned with a disproportionately strong decrease in long-range mobility which slowed epidemic spread. -->
-
-<!-- -   **What does this study add?** Transmission events over large distances also disproportionately reduced in the Netherlands during the second wave, but these reductions did not consistently align with changes in corresponding control measures. -->
-
-<!-- -   **What do these findings mean?** Our results suggest that social distancing measures are not the only mechanism that localize transmission and in turn slow epidemic spread. -->
-
-
-
 # Abbreviations
 COVID-19, coronavirus disease 2019; NPI, non-pharmaceutical intervention; SARS-CoV-2, Severe Acute Respiratory Syndrome Coronavirus 2; s.e., standard error.
 
@@ -134,43 +124,13 @@ To avoid overfitting, we required that there were at least 10 transmission pairs
 
 All results can be reproduced using code on GitHub. Data regarding NPI changes [@noauthor_ministry_2022], daily counts of COVID-19 cases in the Netherlands [@noauthor_national_nodate] and urbanicity characteristics per postal code [@noauthor_central_nodate] are open-source data. For privacy reasons, the original dataset of transmission pairs is not publicly available. Instead, we included an anonymized version of the transmission pair data on GitHub for which the distances and dates of transmission have been perturbed while preserving relations between variables. 
 
-<!--  why do we stratify -->
-<!-- - age: mobility patterns are heterogeneous by age, so we are interested how that works for transmissions. -->
-<!-- - urbanicity. Is there a difference in assocation between rural and urban people?  -->
-<!-- - absdiff. The preliminary analysis shows that increase difference in urbanicity means longer distances. So stratifying by absdiff = 0 shows whether the association remains in the absence of a shift in absdiff.   -->
-
 
 # Results
 From a total of `r format(n_tp_total, big.mark = ",", scientific = FALSE)` transmission pairs, we removed 189,613 pairs outside of the analysis window between September 2020 and May 2021. The remaining pairs consisted for approximately 56%, 29%, and 15% of within-household, household visit and other settings, respectively. By selecting only transmission pairs with a household visit setting, we excluded 348,316 pairs. After removing an additional 726 pairs for containing unknown or non-existent postal codes of the infector or infectee, we kept `r format(n_tp_visit, big.mark = ",", scientific = FALSE)` pairs for analysis (see Tables S2-S4 for counts per age group and urbanicity level).
 
 We identified nine changes in NPIs that potentially affected transmissions during household visits (Figure \@ref(fig:timeseries)B). These changes consisted of two kinds; curfews and limits on the maximum number of people who could be invited daily at home ranging from one to six guests over the study period. The Dutch government implemented a curfew between 9:00 PM and 4:30 AM on January 20, 2021, which lasted until March 31, 2021, when the start time became 10:00 PM. The curfew was fully lifted on April 29, 2021. 
-<!-- The rapid succession of several measure changes in December 2020 led to shortened data inclusion periods for the quantile regression models.  -->
 
-<!-- ```{r echo = FALSE, tab.id = "measurechanges", ft.align="left", tab.cap="Description of all measure changes related to household visits between September 1, 2020 and May 31, 2021. The maximum number of visitors refers to the number of people older than 12 years who were allowed to visit a household daily from the day of the measure change onward."} -->
-<!-- # Set defaults for the formatting of the table -->
-<!-- set_flextable_defaults( -->
-<!--   font.size = 12, -->
-<!--   theme_fun = theme_vanilla, -->
-<!--   background.color = "#EFEFEF") -->
 
-<!-- control_measures_visit %>%  -->
-<!--   select(measure_change_number, measure_change_date, measure_change_type, max_visitors, curfew) %>%  -->
-<!--   flextable() %>% -->
-<!--   autofit() %>% -->
-<!--   set_header_labels(measure_change_number = "Measure change \nnumber", -->
-<!--                     measure_change_date = "Measure change \ndate",  -->
-<!--                     measure_change_type = "Measure change \ntype", -->
-<!--                     max_visitors  = "Maximum number \nof visitors", -->
-<!--                     curfew = "Curfew") %>% -->
-<!--   padding(padding.top = 2, part = "body") %>%  -->
-<!--   padding(padding.bottom = 10, part = "body") %>%  -->
-<!--   bg(bg = "lightgrey", part = "header") %>%  -->
-<!--   flextable::font(fontname = "Calibri", part = "all") %>% -->
-<!--   width(width = c(0.85, 0.96, 0.96, 1.2, 2.5)) %>% -->
-<!--   align(j = c(1), align = "center", part = "body") %>% -->
-<!--   align(j = c(2, 3, 4, 5), align = "left", part = "body") %>% -->
-<!--   align(align = "left", part = "header") -->
-<!-- ``` -->
 
 
 ## Spatial dynamics of household visit transmissions across three COVID-19 waves
@@ -329,15 +289,6 @@ table_regr_res_strat_urb
 ```
 
 
-
-
-<!-- What do we see: -->
-<!-- - generally a negative association across NPI changes. Though overall results are inconclusive -->
-<!-- - 29 sep 2020. During the start of the second wave, we see that mainly adults <60 are driving the negative association. The association is also negative for absdiff of 0, which means that the observed association cannot be explained fully by an increase in the group of absdiff > 0, which tend to live further apart.  -->
-
-<!-- - We see that the removal of the curfew, the 18-35 show the largest increase in distance.  -->
-
-
 # Discussion
 In this study, we used transmission data of household visits in the Netherlands during the COVID-19 pandemic to compare the spatial patterns across three waves from September 2020 to May 2021. Results revealed a large and rapid reduction in geographical transmission distance and a considerable contribution of within-city transmission during the second wave. This indicated that spatial spread temporarily was both more local and urban. In later waves, transmission distances did not exhibit major fluctuations and urban-rural transmission was more balanced. Moreover, we analyzed the association between transmission distance and NPI stringency for control measures changes regarding household visits. We found a statistically significant inverse association in five out of nine NPI changes. These findings aligned with our expectation that stricter control measures are associated with a reduction in transmission distance. 
 
@@ -359,49 +310,8 @@ This study also has several limitations. Transmission data restricted the analys
 <!-- ## Conclusions -->
 In conclusion, our study demonstrated that household visit transmissions became more local and long-range transmissions reduced disproportionately in the Netherlands during the second COVID-19 wave in September and October 2020. While such structural changes have previously been observed in mobility data, we have shown that they also occur in actual transmissions. In later waves a gradually increasing trend in transmission distance aligned with decreasing adherence indicating that stricter control measures in this period reduced distance only temporarily. Although we did not consider the overall effectiveness of these measures, this does demonstrate the complex relationship between the spatiotemporal dynamics and NPIs. 
 
-<!-- Yet, this decrease in long-distance transmissions was not observed in later waves, indicating that behavioral responses changing spatial patterns were not consistent over the course of the pandemic. This study did reveal an inverse association between long-distance transmission and NPI stringency for household visits, but the association was not consistent over all NPI changes. Although we did not consider the overall effectiveness of these measures, this does demonstrate the complex relationship between the spatiotemporal dynamics and NPIs.  -->
 
 The findings underscore the importance of spatial patterns when monitoring epidemic spread. Long-distance transmissions were already known to be a mediator of the speed of the epidemic and to be key in the introduction of a virus to distant regions [@keeling_networks_2005; @pastor-satorras_epidemic_2015]. Our results show that the presence of these long-range transmissions can vary substantially in different phases of the pandemic. The continued collection and analysis of spatial transmission data or mobility data can further improve prediction of epidemic spread in future outbreaks and guide public health decision making. 
-
-
-
-<!-- ## Potentional explantations. -->
-<!-- ## 1. Time component, there might be different patterns in different stages of the pandemic.  -->
-
-<!-- ## 2. Other of spatial dynamics, such as adherence levels, pandemic fatigue [@sun_effectiveness_2022; @backer_estimating_2025], perceived pandemic severity, media coverage, weather, season, holidays etc. -->
-
-<!-- ## 3. When the spatial patterns do not change in 2021, there cannot be an association with measures.  -->
-
-<!-- We identified several potential explanations for the observed spatiotemporal patterns and limited alignment with corresponding NPIs. First, the spatial dynamics of the are not only based on the implementation of control measures, but a complex mixture of behavioral factors such as adherence levels, pandemic fatigue, perceived pandemic severity [@sun_effectiveness_2022; @backer_estimating_2025]. During early stages of the pandemic, compliance to control measures or high perceived pandemic severity might explain the observed changes to the the spatial. We have not been able to include measured adherence levels to control measures or perceived pandemic severity, due to a lack of sufficiently fine-grained data. Instead, we relied on a proxy in terms of the number of daily COVID-19 cases.  -->
-<!-- Second, the implementation or lifting of NPIs are likely not the only drivers that affect the spatial dynamics of the epidemic. Othe such as adherence levels, pandemic risk perception and aversion, media coverage, weather, season and holidays.  -->
-<!-- apart from adherence to control measures, there may be other drivers such as pandemic fatigue that affect spatial spread. -->
-<!-- Moreover, these data can be used to reveal differences in the travel behavior of infectious individuals and the general population by comparing them to mobility data.  -->
-
-
-<!-- Add a sentence including source regarding other explanations for changes in human behavior. Acceptance levels, perceived pandemic severity, media coverage, weather etc.. -->
-<!-- This provides a nuance to ...  -->
-
-<!-- We identified several strengths of this study. -->
-
-<!-- 1. This study is unique because it used location data of both the infectee and infector of actual transmissions to inform the spatial spread of COVID-19. This provides a more direct measurement compared to using only the location of the infected case, or proxies based on mobility data. -->
-
-<!-- 2. The dataset of transmission pairs is extensive, longitudinal, nation-wide and reasonably representative of the Dutch population. -->
-
-<!-- 3. By utilizing transmission setting information, we were able to associate spatial changes in transmissions with a single control measure. Generally, it is complicated to evaluate single measures because they are often part of a broader bundle of simultaneously implemented control measures which obscures their separate relations.  -->
-
-<!-- 4. This study demonstrates that the spatial patterns in mobility and transmission are similar, which corroborates the use of mobility data as a real-time proxy for the spatial dynamics of the epidemic.  -->
-
-<!-- 5. We evaluate household visit transmissions which was underexposed in literature.  -->
-
-<!-- This study also has several limitations. -->
-
-<!-- 1. By only considering the transmission distances corresponding to household visits, we ignored the indirect effects of people spending time differently due to restrictions. Possibly, people got infected during the activity that replaced the visit. In turn, this affected the distance distribution of transmissions with a different setting, which was not taken into account in this study. -->
-
-<!-- 2. We did not consider changing levels of public acceptance for control measures as another potential explanation for the observed spatial transmission patterns.  -->
-
-
-
-<!-- ## Acknowledgements -->
 
 # Funding
 
