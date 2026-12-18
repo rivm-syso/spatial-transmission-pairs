@@ -2,40 +2,48 @@ cff-version: 1.2.0
 title: Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits
 message: "If you use this software, please cite it using metadata from this file."
 type: software
+
 authors:
   - given-names: Ward
     family-names: Spee
     email: ward.spee@rivm.nl
-    affiliation: >-
+    affiliation: >
       National Institute for Public Health and the
       Environment
-    orcid: 'https://orcid.org/0009-0005-1377-179X' 
+    orcid: https://orcid.org/0009-0005-1377-179X
   - given-names: Jantien
     family-names: Backer
     email: jantien.backer@rivm.nl
-    affiliation: >-
+    affiliation: >
       National Institute for Public Health and the
       Environment
-    orcid: 'https://orcid.org/0000-0003-4169-5665'
+    orcid: https://orcid.org/0000-0003-4169-5665
   - given-names: Don
     family-names: Klinkenberg
     email: don.klinkenberg@rivm.nl
-    affiliation: >-
+    affiliation: >
       National Institute for Public Health and the
       Environment
-    orcid: 'https://orcid.org/0000-0002-9449-6873'
+    orcid: https://orcid.org/0000-0002-9449-6873
+
 contact:
   - email: ward.spee@rivm.nl
-    name: "National Institute for Public Health and the Environment"
-abstract: "This repository contains the code accompanying the manuscript by Spee et al. (2026): Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits"
+    name: National Institute for Public Health and the Environment
+
+abstract: >
+  This repository contains the code accompanying the manuscript by Spee et al. (2026):
+  Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits
+
 repository-code: https://github.com/rivm-syso/spatial-transmission-pairs/
+url: https://github.com/rivm-syso/spatial-transmission-pairs
+
 keywords:
   - Transmission pairs
   - COVID-19
   - Household visits
   - Non pharmaceutical interventions
   - Spatial dynamics
-license: EUPL v1.2
+
+license: EUPL-1.2
 version: 1.0.0
-url: "https://github.com/rivm-syso/spatial-transmission-pairs": 
-date-released: 2026-12-18 
+date-released: 2026-12-18
