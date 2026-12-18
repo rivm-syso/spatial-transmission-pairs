@@ -1,8 +1,6 @@
 cff-version: 1.2.0
 title: Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits
-message: >-
-  If you use this software, please cite it using the
-  metadata from this file.
+message: "If you use this software, please cite it using metadata from this file."
 type: software
 authors:
   - given-names: Ward
@@ -26,17 +24,10 @@ authors:
       National Institute for Public Health and the
       Environment
     orcid: 'https://orcid.org/0000-0002-9449-6873'
-  - given-names: Jacco
-    family-names: Wallinga
-    email: jacco.wallinga@rivm.nl
-    affiliation: >-
-      National Institute for Public Health and the
-      Environment
-    orcid: 'https://orcid.org/0000-0003-1725-5627'
 contact:
   - email: ward.spee@rivm.nl
     name: "National Institute for Public Health and the Environment"
-abstract: This repository contains the code accompanying the manuscript by Spee et al. (2026): "Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits"
+abstract: "This repository contains the code accompanying the manuscript by Spee et al. (2026): Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits"
 repository-code: https://github.com/rivm-syso/spatial-transmission-pairs/
 keywords:
   - Transmission pairs
@@ -46,4 +37,5 @@ keywords:
   - Spatial dynamics
 license: EUPL v1.2
 version: 1.0.0
+url: "https://github.com/rivm-syso/spatial-transmission-pairs": 
 date-release: 2026-12-18 
