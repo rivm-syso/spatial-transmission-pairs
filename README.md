@@ -1,6 +1,6 @@
 # Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits
 
-This README describes the contents and working of this repository. This repository contains the code developed for the study of the spatial patterns of COVID-19 transmission pairs in the Netherlands, as described in ["Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits"](https://nolink), by [Ward J.P. Spee](mailto:ward.spee@rivm.nl), Jantien A. Backer, and Jacco Wallinga. 
+This README describes the contents and working of this repository. This repository contains the code developed for the study of the spatial patterns of COVID-19 transmission pairs in the Netherlands, as described in ["Spatial patterns of COVID-19 transmission in the Netherlands: associations with restrictions on household visits"](https://nolink), by [Ward J.P. Spee](mailto:ward.spee@rivm.nl), Don Klinkenberg, and Jantien A. Backer. 
 Due to GDPR restrictions the original transmission data used in this project is undisclosed, but we have included randomized data to be able to repeat the analyses (See, Data). 
 
 ## Repository contents
